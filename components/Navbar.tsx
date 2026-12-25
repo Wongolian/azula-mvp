@@ -1,0 +1,291 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { Cpu, LogOut, Menu, Shield, Terminal, X, Zap } from "lucide-react";
+import type { SessionUser } from "@/lib/session";
+import { ThemeToggle } from "./ThemeProvider";
+
+interface NavbarProps {
+  user: SessionUser | null;
+  mockAuthEnabled: boolean;
+  snmpMode: "mock" | "live";
+}
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  }
+  return name.slice(0, 2).toUpperCase();
+}
+
+export function Navbar({ user, mockAuthEnabled, snmpMode }: NavbarProps) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [switching, setSwitching] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [pathname]);
+
+  async function switchAccount(accountKey: string) {
+    if (!accountKey) return;
+    setSwitching(true);
+    try {
+      await fetch("/api/auth/mock-login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ accountKey }),
+      });
+      router.refresh();
+    } finally {
+      setSwitching(false);
+    }
+  }
+
+  async function handleLogout() {
+    setSwitching(true);
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+      router.push("/login");
+      router.refresh();
+    } finally {
+      setSwitching(false);
+    }
+  }
+
+  const currentMockKey =
+    user?.userId === "mock-sub-admin"
+      ? "admin"
+      : user?.userId === "mock-sub-ops"
+        ? "ops"
+        : user?.userId === "mock-sub-dev"
+          ? "dev"
+          : "";
+
+  if (pathname === "/login" || pathname.startsWith("/sso/")) {
+    return null;
+  }
+
+  const navLinks = [
+    {
+      href: "/",
+      label: "Power Control",
+      active: pathname === "/" || pathname.startsWith("/pdu"),
+      icon: Cpu,
+      show: Boolean(user),
+    },
+    {
+      href: "/admin",
+      label: "Admin",
+      active: pathname === "/admin",
+      icon: Shield,
+      show: Boolean(user?.isAdmin),
+    },
+    {
+      href: "/admin/audit",
+      label: "Audit Log",
+      active: pathname.startsWith("/admin/audit"),
+      icon: Terminal,
+      show: Boolean(user?.isAdmin),
+    },
+  ].filter((item) => item.show);
+
+  return (
+    <header className="sticky top-0 z-40 border-b border-zinc-200 bg-white/85 backdrop-blur-md dark:border-zinc-800/80 dark:bg-zinc-950/85">
+      <div className="mx-auto flex h-14 w-full max-w-[2400px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-10">
+        <div className="flex items-center gap-5">
+          <Link
+            href="/"
+            className="flex items-center gap-2.5 text-sm font-semibold tracking-tight text-zinc-950 dark:text-white"
+          >
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-600 text-white shadow-2xs">
+              <Zap className="h-3.5 w-3.5" />
+            </span>
+            <span>Azula PDU</span>
+          </Link>
+
+          {user && (
+            <nav aria-label="Primary" className="hidden items-center gap-1 md:flex">
+              {navLinks.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                      item.active
+                        ? "bg-zinc-100 text-zinc-950 shadow-2xs dark:bg-zinc-800/90 dark:text-white"
+                        : "text-zinc-600 hover:bg-zinc-100/70 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-200"
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <Icon className="h-3.5 w-3.5" />
+                      {item.label}
+                    </span>
+                  </Link>
+                );
+              })}
+            </nav>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span
+            className={`hidden items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium sm:inline-flex ${
+              snmpMode === "live"
+                ? "border-emerald-500/30 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"
+                : "border-amber-500/30 bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300"
+            }`}
+          >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                snmpMode === "live" ? "bg-emerald-500" : "bg-amber-500"
+              }`}
+            />
+            SNMP {snmpMode.toUpperCase()}
+          </span>
+
+          <ThemeToggle />
+
+          {user && mockAuthEnabled && (
+            <select
+              aria-label="Switch mock user"
+              disabled={switching}
+              value={currentMockKey}
+              onChange={(e) => switchAccount(e.target.value)}
+              className="hidden h-9 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-800 focus:border-blue-500 focus:outline-none sm:block dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"
+            >
+              <option value="admin">Admin</option>
+              <option value="ops">NetOps Operator</option>
+              <option value="dev">Individual User</option>
+            </select>
+          )}
+
+          {user && (
+            <div className="hidden items-center gap-2 border-l border-zinc-200 pl-2.5 sm:flex dark:border-zinc-800">
+              <div
+                title={`${user.name} (${user.email})`}
+                className="flex h-7 w-7 items-center justify-center rounded-full border border-zinc-200 bg-zinc-100 text-[11px] font-semibold text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
+              >
+                {getInitials(user.name)}
+              </div>
+              <div className="hidden text-left lg:block">
+                <p className="text-xs font-medium leading-none text-zinc-900 dark:text-zinc-200">
+                  {user.name}
+                </p>
+                <p className="mt-0.5 text-[11px] leading-none text-zinc-500 dark:text-zinc-400">
+                  {user.email}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleLogout}
+                disabled={switching}
+                aria-label="Sign out"
+                title="Sign out"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-600 transition hover:border-zinc-300 hover:bg-zinc-50 hover:text-zinc-950 disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:text-white"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+
+          {user && (
+            <button
+              type="button"
+              aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
+              aria-expanded={mobileOpen}
+              onClick={() => setMobileOpen((prev) => !prev)}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-700 transition hover:bg-zinc-50 md:hidden dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+            >
+              {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Responsive Mobile Drawer */}
+      {user && mobileOpen && (
+        <div className="animate-mask-reveal border-t border-zinc-200 bg-white px-4 py-4 md:hidden dark:border-zinc-800 dark:bg-zinc-950">
+          <div className="flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-900/60">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-zinc-200 bg-white text-xs font-semibold text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
+                  {getInitials(user.name)}
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-semibold text-zinc-950 dark:text-white">
+                    {user.name}
+                  </p>
+                  <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
+                    {user.email}
+                  </p>
+                </div>
+              </div>
+              <span
+                className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-medium ${
+                  snmpMode === "live"
+                    ? "border-emerald-500/30 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"
+                    : "border-amber-500/30 bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300"
+                }`}
+              >
+                SNMP {snmpMode.toUpperCase()}
+              </span>
+            </div>
+
+            <nav aria-label="Mobile navigation" className="flex flex-col gap-1">
+              {navLinks.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
+                      item.active
+                        ? "bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300"
+                        : "text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-900"
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" />
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </nav>
+
+            {mockAuthEnabled && (
+              <label className="flex flex-col gap-1 text-xs text-zinc-500 dark:text-zinc-400">
+                <span>Switch Mock Account</span>
+                <select
+                  aria-label="Switch mock user mobile"
+                  disabled={switching}
+                  value={currentMockKey}
+                  onChange={(e) => switchAccount(e.target.value)}
+                  className="h-10 rounded-xl border border-zinc-200 bg-zinc-50 px-3 text-xs font-medium text-zinc-900 focus:border-blue-500 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"
+                >
+                  <option value="admin">Admin</option>
+                  <option value="ops">NetOps Operator</option>
+                  <option value="dev">Individual User</option>
+                </select>
+              </label>
+            )}
+
+            <button
+              type="button"
+              onClick={handleLogout}
+              disabled={switching}
+              className="flex h-10 items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Sign out
+            </button>
+          </div>
+        </div>
+      )}
+    </header>
+  );
+}

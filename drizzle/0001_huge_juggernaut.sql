@@ -1,0 +1,3 @@
+ALTER TABLE "pdu_mgmt"."pdus" DROP CONSTRAINT "pdus_vendor_oid_profile_check";--> statement-breakpoint
+ALTER TABLE "pdu_mgmt"."pdus" ADD COLUMN "model" text;--> statement-breakpoint
+ALTER TABLE "pdu_mgmt"."pdus" ADD CONSTRAINT "pdus_vendor_oid_profile_check" CHECK (vendor_oid_profile IN ('apc', 'apc_rpdu2', 'chatsworth', 'cyberpower', 'dli', 'enconnex', 'infrapower', 'panduit', 'raritan', 'servertech_sentry3', 'servertech_sentry4', 'tripplite_lx', 'eaton'));

@@ -1,0 +1,1 @@
+ALTER TABLE "pdu_mgmt"."pdus" ADD COLUMN "tags" text[] DEFAULT '{}'::text[] NOT NULL;

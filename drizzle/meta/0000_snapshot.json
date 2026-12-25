@@ -1,0 +1,702 @@
+{
+  "id": "0f9a0e46-d65d-4952-af0f-31a05c024aea",
+  "prevId": "00000000-0000-0000-0000-000000000000",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "pdu_mgmt.access_grants": {
+      "name": "access_grants",
+      "schema": "pdu_mgmt",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "principal_type": {
+          "name": "principal_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_sub": {
+          "name": "user_sub",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "team_id": {
+          "name": "team_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pdu_id": {
+          "name": "pdu_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "outlet_id": {
+          "name": "outlet_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "access_grants_user_sub_idx": {
+          "name": "access_grants_user_sub_idx",
+          "columns": [
+            {
+              "expression": "user_sub",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"pdu_mgmt\".\"access_grants\".\"principal_type\" = 'user'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "access_grants_team_id_idx": {
+          "name": "access_grants_team_id_idx",
+          "columns": [
+            {
+              "expression": "team_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"pdu_mgmt\".\"access_grants\".\"principal_type\" = 'team'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "access_grants_team_id_teams_id_fk": {
+          "name": "access_grants_team_id_teams_id_fk",
+          "tableFrom": "access_grants",
+          "tableTo": "teams",
+          "schemaTo": "pdu_mgmt",
+          "columnsFrom": [
+            "team_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "access_grants_pdu_id_pdus_id_fk": {
+          "name": "access_grants_pdu_id_pdus_id_fk",
+          "tableFrom": "access_grants",
+          "tableTo": "pdus",
+          "schemaTo": "pdu_mgmt",
+          "columnsFrom": [
+            "pdu_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "access_grants_outlet_id_outlets_id_fk": {
+          "name": "access_grants_outlet_id_outlets_id_fk",
+          "tableFrom": "access_grants",
+          "tableTo": "outlets",
+          "schemaTo": "pdu_mgmt",
+          "columnsFrom": [
+            "outlet_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "access_grants_principal_type_check": {
+          "name": "access_grants_principal_type_check",
+          "value": "\"pdu_mgmt\".\"access_grants\".\"principal_type\" IN ('user', 'team')"
+        },
+        "access_grants_role_check": {
+          "name": "access_grants_role_check",
+          "value": "\"pdu_mgmt\".\"access_grants\".\"role\" IN ('viewer', 'outlet_power', 'pdu_power')"
+        },
+        "access_grants_principal_xor_check": {
+          "name": "access_grants_principal_xor_check",
+          "value": "((\"pdu_mgmt\".\"access_grants\".\"principal_type\" = 'user' AND \"pdu_mgmt\".\"access_grants\".\"user_sub\" IS NOT NULL AND \"pdu_mgmt\".\"access_grants\".\"team_id\" IS NULL) OR (\"pdu_mgmt\".\"access_grants\".\"principal_type\" = 'team' AND \"pdu_mgmt\".\"access_grants\".\"team_id\" IS NOT NULL AND \"pdu_mgmt\".\"access_grants\".\"user_sub\" IS NULL))"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "pdu_mgmt.audit_logs": {
+      "name": "audit_logs",
+      "schema": "pdu_mgmt",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigserial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "actor_sub": {
+          "name": "actor_sub",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actor_email": {
+          "name": "actor_email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pdu_id": {
+          "name": "pdu_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "outlet_id": {
+          "name": "outlet_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "action": {
+          "name": "action",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "success": {
+          "name": "success",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "details": {
+          "name": "details",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "error_message": {
+          "name": "error_message",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "audit_logs_created_at_idx": {
+          "name": "audit_logs_created_at_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "audit_logs_pdu_id_pdus_id_fk": {
+          "name": "audit_logs_pdu_id_pdus_id_fk",
+          "tableFrom": "audit_logs",
+          "tableTo": "pdus",
+          "schemaTo": "pdu_mgmt",
+          "columnsFrom": [
+            "pdu_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "audit_logs_outlet_id_outlets_id_fk": {
+          "name": "audit_logs_outlet_id_outlets_id_fk",
+          "tableFrom": "audit_logs",
+          "tableTo": "outlets",
+          "schemaTo": "pdu_mgmt",
+          "columnsFrom": [
+            "outlet_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "pdu_mgmt.outlets": {
+      "name": "outlets",
+      "schema": "pdu_mgmt",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "pdu_id": {
+          "name": "pdu_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "outlet_number": {
+          "name": "outlet_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "connected_mac": {
+          "name": "connected_mac",
+          "type": "macaddr",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "connected_device_name": {
+          "name": "connected_device_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'UNKNOWN'"
+        },
+        "status_updated_at": {
+          "name": "status_updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "outlets_pdu_id_outlet_number_uidx": {
+          "name": "outlets_pdu_id_outlet_number_uidx",
+          "columns": [
+            {
+              "expression": "pdu_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "outlet_number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "outlets_pdu_id_idx": {
+          "name": "outlets_pdu_id_idx",
+          "columns": [
+            {
+              "expression": "pdu_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "outlets_connected_mac_idx": {
+          "name": "outlets_connected_mac_idx",
+          "columns": [
+            {
+              "expression": "connected_mac",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"pdu_mgmt\".\"outlets\".\"connected_mac\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "outlets_pdu_id_pdus_id_fk": {
+          "name": "outlets_pdu_id_pdus_id_fk",
+          "tableFrom": "outlets",
+          "tableTo": "pdus",
+          "schemaTo": "pdu_mgmt",
+          "columnsFrom": [
+            "pdu_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "outlets_outlet_number_check": {
+          "name": "outlets_outlet_number_check",
+          "value": "\"pdu_mgmt\".\"outlets\".\"outlet_number\" > 0"
+        },
+        "outlets_status_check": {
+          "name": "outlets_status_check",
+          "value": "\"pdu_mgmt\".\"outlets\".\"status\" IN ('ON', 'OFF', 'UNKNOWN')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "pdu_mgmt.pdus": {
+      "name": "pdus",
+      "schema": "pdu_mgmt",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fqdn": {
+          "name": "fqdn",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ip": {
+          "name": "ip",
+          "type": "inet",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mac_address": {
+          "name": "mac_address",
+          "type": "macaddr",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "location": {
+          "name": "location",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "outlet_count": {
+          "name": "outlet_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vendor_oid_profile": {
+          "name": "vendor_oid_profile",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "credential_id": {
+          "name": "credential_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "is_online": {
+          "name": "is_online",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "last_polled_at": {
+          "name": "last_polled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "pdus_credential_id_snmp_credentials_id_fk": {
+          "name": "pdus_credential_id_snmp_credentials_id_fk",
+          "tableFrom": "pdus",
+          "tableTo": "snmp_credentials",
+          "schemaTo": "pdu_mgmt",
+          "columnsFrom": [
+            "credential_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "pdus_fqdn_unique": {
+          "name": "pdus_fqdn_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "fqdn"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "pdus_outlet_count_check": {
+          "name": "pdus_outlet_count_check",
+          "value": "\"pdu_mgmt\".\"pdus\".\"outlet_count\" BETWEEN 1 AND 128"
+        },
+        "pdus_vendor_oid_profile_check": {
+          "name": "pdus_vendor_oid_profile_check",
+          "value": "\"pdu_mgmt\".\"pdus\".\"vendor_oid_profile\" IN ('apc', 'raritan', 'eaton', 'cyberpower')"
+        },
+        "pdus_fqdn_or_ip_check": {
+          "name": "pdus_fqdn_or_ip_check",
+          "value": "\"pdu_mgmt\".\"pdus\".\"fqdn\" IS NOT NULL OR \"pdu_mgmt\".\"pdus\".\"ip\" IS NOT NULL"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "pdu_mgmt.snmp_credentials": {
+      "name": "snmp_credentials",
+      "schema": "pdu_mgmt",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "profile_name": {
+          "name": "profile_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "username": {
+          "name": "username",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "security_level": {
+          "name": "security_level",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "auth_protocol": {
+          "name": "auth_protocol",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "auth_ciphertext": {
+          "name": "auth_ciphertext",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "priv_protocol": {
+          "name": "priv_protocol",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "priv_ciphertext": {
+          "name": "priv_ciphertext",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "key_version": {
+          "name": "key_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "snmp_credentials_profile_name_unique": {
+          "name": "snmp_credentials_profile_name_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "profile_name"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "snmp_credentials_security_level_check": {
+          "name": "snmp_credentials_security_level_check",
+          "value": "\"pdu_mgmt\".\"snmp_credentials\".\"security_level\" IN ('noAuthNoPriv', 'authNoPriv', 'authPriv')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "pdu_mgmt.teams": {
+      "name": "teams",
+      "schema": "pdu_mgmt",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "external_group_id": {
+          "name": "external_group_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "teams_external_group_id_unique": {
+          "name": "teams_external_group_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "external_group_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {
+    "pdu_mgmt": "pdu_mgmt"
+  },
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

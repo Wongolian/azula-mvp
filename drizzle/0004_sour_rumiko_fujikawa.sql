@@ -1,0 +1,3 @@
+CREATE UNIQUE INDEX "outlets_connected_mac_unique_idx" ON "pdu_mgmt"."outlets" USING btree ("connected_mac") WHERE "pdu_mgmt"."outlets"."connected_mac" IS NOT NULL AND "pdu_mgmt"."outlets"."connected_mac" <> '11:22:33:44:55:66'::macaddr;--> statement-breakpoint
+CREATE UNIQUE INDEX "pdus_fqdn_lower_uidx" ON "pdu_mgmt"."pdus" USING btree (lower("fqdn")) WHERE "pdu_mgmt"."pdus"."fqdn" IS NOT NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "pdus_mac_address_unique_idx" ON "pdu_mgmt"."pdus" USING btree ("mac_address") WHERE "pdu_mgmt"."pdus"."mac_address" IS NOT NULL AND "pdu_mgmt"."pdus"."mac_address" <> '11:22:33:44:55:66'::macaddr;
