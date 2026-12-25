@@ -28,7 +28,7 @@ export function PduTable({
   onSelectPdu,
   onClearFilters,
 }: PduTableProps) {
-  const rowPy = density === "compact" ? "py-2" : "py-3.5";
+  const rowPy = density === "compact" ? "py-2" : "py-3";
 
   return (
     <div className="min-w-0 flex-1">
@@ -112,13 +112,22 @@ export function PduTable({
           <thead className="sticky top-0 z-10 border-b border-zinc-200 bg-zinc-50/95 text-xs font-medium text-zinc-500 backdrop-blur-xs dark:border-zinc-800/80 dark:bg-zinc-950/90 dark:text-zinc-400">
             <tr>
               <th scope="col" className="px-4 py-3">
-                PDU &amp; Hostname
+                PDU Name
+              </th>
+              <th scope="col" className="px-4 py-3">
+                Hostname
+              </th>
+              <th scope="col" className="px-4 py-3">
+                MAC
               </th>
               <th scope="col" className="px-4 py-3">
                 Hardware Model
               </th>
               <th scope="col" className="px-4 py-3">
-                Tags &amp; Location
+                Location
+              </th>
+              <th scope="col" className="px-4 py-3">
+                Tags
               </th>
               <th scope="col" className="px-4 py-3">
                 Access
@@ -134,7 +143,7 @@ export function PduTable({
           <tbody className="divide-y divide-zinc-200/80 dark:divide-zinc-800/60">
             {pdus.length === 0 ? (
               <tr>
-                <td colSpan={6}>
+                <td colSpan={9}>
                   <EmptyState
                     icon={<Server className="h-5 w-5" />}
                     title="No PDUs match your filters"
@@ -172,23 +181,26 @@ export function PduTable({
                         : "border-l-transparent hover:bg-zinc-50/80 dark:hover:bg-zinc-800/35"
                     }`}
                   >
-                    <td className={`${rowPy} px-4`}>
-                      <div className="flex flex-col gap-0.5">
-                        <span className="font-medium text-zinc-950 dark:text-white">
-                          {pdu.name}
-                        </span>
-                        <div
-                          className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <span className="font-mono">{pdu.fqdn ?? pdu.ip}</span>
-                          {pdu.macAddress && (
-                            <CopyMacButton mac={formatMacDisplay(pdu.macAddress)} />
-                          )}
-                        </div>
-                      </div>
+                    <td className={`${rowPy} whitespace-nowrap px-4 font-medium text-zinc-950 dark:text-white`}>
+                      {pdu.name}
                     </td>
-                    <td className={`${rowPy} px-4`}>
+                    <td className={`${rowPy} whitespace-nowrap px-4 font-mono text-xs text-zinc-600 dark:text-zinc-300`}>
+                      {pdu.fqdn ?? pdu.ip ?? "—"}
+                    </td>
+                    <td
+                      className={`${rowPy} whitespace-nowrap px-4`}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      {pdu.macAddress ? (
+                        <CopyMacButton
+                          mac={formatMacDisplay(pdu.macAddress)}
+                          className="-ml-1.5"
+                        />
+                      ) : (
+                        <span className="text-zinc-400 dark:text-zinc-500">—</span>
+                      )}
+                    </td>
+                    <td className={`${rowPy} whitespace-nowrap px-4`}>
                       <div className="flex flex-col">
                         <span className="font-medium text-zinc-900 dark:text-zinc-200">
                           {info.manufacturer} {info.modelLabel}
@@ -198,26 +210,30 @@ export function PduTable({
                         </span>
                       </div>
                     </td>
-                    <td className={`${rowPy} px-4`}>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {pdu.location && (
-                          <span className="text-xs text-zinc-600 dark:text-zinc-400">
-                            {pdu.location}
-                          </span>
-                        )}
-                        {(pdu.tags ?? []).map((t) => (
-                          <Badge key={t} variant="indigo">
-                            {t}
-                          </Badge>
-                        ))}
-                      </div>
+                    <td className={`${rowPy} whitespace-nowrap px-4 text-zinc-600 dark:text-zinc-400`}>
+                      {pdu.location || (
+                        <span className="text-zinc-400 dark:text-zinc-500">—</span>
+                      )}
                     </td>
                     <td className={`${rowPy} px-4`}>
+                      {(pdu.tags ?? []).length > 0 ? (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {(pdu.tags ?? []).map((t) => (
+                            <Badge key={t} variant="indigo">
+                              {t}
+                            </Badge>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="text-zinc-400 dark:text-zinc-500">—</span>
+                      )}
+                    </td>
+                    <td className={`${rowPy} whitespace-nowrap px-4`}>
                       <Badge variant={ROLE_BADGE[pdu.effectiveRole] ?? "neutral"}>
                         {pdu.effectiveRole}
                       </Badge>
                     </td>
-                    <td className={`${rowPy} px-4`}>
+                    <td className={`${rowPy} whitespace-nowrap px-4`}>
                       <Badge variant={onlineMeta.variant}>
                         <span
                           className={`h-1.5 w-1.5 rounded-full ${onlineMeta.dotClass}`}
@@ -227,14 +243,15 @@ export function PduTable({
                       </Badge>
                     </td>
                     <td
-                      className={`${rowPy} px-4 text-right`}
+                      className={`${rowPy} whitespace-nowrap px-4 text-right`}
                       onClick={(e) => e.stopPropagation()}
                     >
                       <Link
                         href={`/pdu/${pdu.id}`}
                         className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-medium text-zinc-800 transition-colors hover:bg-zinc-100 hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800 dark:hover:text-white"
                       >
-                        Manage <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                        {pdu.effectiveRole === "viewer" ? "View" : "Manage"}{" "}
+                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
                       </Link>
                     </td>
                   </tr>

@@ -17,7 +17,15 @@ function firstParam(val: string | string[] | undefined): string {
   return Array.isArray(val) ? (val[0] ?? "") : (val ?? "");
 }
 
-const VALID_SORT_KEYS = new Set<SortKey>(["outlet", "device", "pdu", "status"]);
+const VALID_SORT_KEYS = new Set<SortKey>([
+  "label",
+  "pdu",
+  "mac",
+  "outlet",
+  "location",
+  "status",
+  "device",
+]);
 const VALID_PAGE_SIZES = new Set([10, 25, 50, 100]);
 
 export default async function HomePage({ searchParams }: HomePageProps) {

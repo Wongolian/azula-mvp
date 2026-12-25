@@ -2,7 +2,7 @@
 
 import { AlertTriangle, CheckCircle2, Loader2, X, XCircle } from "lucide-react";
 import { getOutletStatusMeta } from "@/lib/ui-helpers";
-import { Badge, Button, Modal, ModalHeader } from "../ui/primitives";
+import { Badge, Button, Modal, ModalBody, ModalFooter, ModalHeader } from "../ui/primitives";
 import type { BulkExecutionSummary, BulkSelectedOutletMeta } from "./types";
 
 interface BulkPowerConfirmationModalProps {
@@ -61,10 +61,10 @@ export function BulkPowerConfirmationModal({
             onClose={safeClose}
             disableClose={submitting}
           />
-          <div className="flex flex-col gap-4 p-6">
+          <ModalBody className="flex flex-col gap-4">
             <div className="grid grid-cols-3 gap-2.5">
               <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 dark:border-emerald-500/25 dark:bg-emerald-500/10">
-                <p className="text-[11px] font-medium uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                <p className="text-xs font-medium text-emerald-700 dark:text-emerald-300">
                   Succeeded
                 </p>
                 <p className="mt-0.5 text-lg font-semibold tabular-nums text-emerald-800 dark:text-emerald-200">
@@ -72,15 +72,15 @@ export function BulkPowerConfirmationModal({
                 </p>
               </div>
               <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 dark:border-amber-500/25 dark:bg-amber-500/10">
-                <p className="text-[11px] font-medium uppercase tracking-wider text-amber-800 dark:text-amber-300">
-                  With Warnings
+                <p className="text-xs font-medium text-amber-800 dark:text-amber-300">
+                  With warnings
                 </p>
                 <p className="mt-0.5 text-lg font-semibold tabular-nums text-amber-900 dark:text-amber-200">
                   {executionSummary.warningCount}
                 </p>
               </div>
               <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 dark:border-rose-500/25 dark:bg-rose-500/10">
-                <p className="text-[11px] font-medium uppercase tracking-wider text-rose-700 dark:text-rose-300">
+                <p className="text-xs font-medium text-rose-700 dark:text-rose-300">
                   Failed
                 </p>
                 <p className="mt-0.5 text-lg font-semibold tabular-nums text-rose-800 dark:text-rose-200">
@@ -123,14 +123,14 @@ export function BulkPowerConfirmationModal({
                 </div>
               </div>
             )}
+          </ModalBody>
 
-            <div className="flex justify-end">
-              <Button onClick={onClose}>
-                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                Done
-              </Button>
-            </div>
-          </div>
+          <ModalFooter>
+            <Button onClick={onClose}>
+              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+              Done
+            </Button>
+          </ModalFooter>
         </>
       ) : (
         <>
@@ -140,7 +140,7 @@ export function BulkPowerConfirmationModal({
             onClose={safeClose}
             disableClose={submitting}
           />
-          <div className="flex flex-col gap-4 p-6">
+          <ModalBody className="flex flex-col gap-4">
             {submitting && (
               <div
                 role="status"
@@ -213,14 +213,14 @@ export function BulkPowerConfirmationModal({
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                        <span className="font-mono text-xs font-medium text-zinc-500 dark:text-zinc-400">
                           #{String(item.outletNumber).padStart(2, "0")}
                         </span>
                         <span className="truncate font-medium text-zinc-950 dark:text-white">
                           {item.label || `Outlet ${item.outletNumber}`}
                         </span>
                       </div>
-                      <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
+                      <p className="truncate text-xs text-zinc-500 dark:text-zinc-400">
                         {item.pduName}
                         {item.connectedDeviceName
                           ? ` · ${item.connectedDeviceName}`
@@ -252,22 +252,22 @@ export function BulkPowerConfirmationModal({
                 })}
               </div>
             </div>
+          </ModalBody>
 
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={onClose} disabled={submitting}>
-                Cancel
-              </Button>
-              <Button
-                variant={requiresDestructiveEmphasis ? "danger" : "primary"}
-                disabled={submitting || selectedOutlets.length === 0}
-                onClick={onConfirm}
-              >
-                {submitting
-                  ? "Executing…"
-                  : `Confirm ${bulkAction} (${selectedOutlets.length})`}
-              </Button>
-            </div>
-          </div>
+          <ModalFooter>
+            <Button variant="outline" onClick={onClose} disabled={submitting}>
+              Cancel
+            </Button>
+            <Button
+              variant={requiresDestructiveEmphasis ? "danger" : "primary"}
+              disabled={submitting || selectedOutlets.length === 0}
+              onClick={onConfirm}
+            >
+              {submitting
+                ? "Executing…"
+                : `Confirm ${bulkAction} (${selectedOutlets.length})`}
+            </Button>
+          </ModalFooter>
         </>
       )}
     </Modal>

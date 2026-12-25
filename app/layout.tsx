@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { DM_Sans } from "next/font/google";
 import "./globals.css";
+import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { ToastProvider } from "@/components/ui/ToastProvider";
@@ -42,7 +43,7 @@ export default async function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body className="min-h-screen bg-(--background) font-sans text-(--foreground) antialiased selection:bg-blue-500/20 selection:text-blue-700 dark:selection:text-blue-200">
+      <body className="flex min-h-screen flex-col bg-(--background) font-sans text-(--foreground) antialiased selection:bg-blue-500/20 selection:text-blue-700 dark:selection:text-blue-200">
         <a
           href="#main-content"
           className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-60 focus:rounded-lg focus:bg-blue-600 focus:px-3.5 focus:py-2 focus:text-xs focus:font-semibold focus:text-white focus:shadow-lg focus:outline-none"
@@ -59,10 +60,15 @@ export default async function RootLayout({
             <main
               id="main-content"
               tabIndex={-1}
-              className="mx-auto w-full max-w-[2400px] px-4 py-5 focus:outline-none sm:px-6 lg:px-10 lg:py-6"
+              className="mx-auto w-full max-w-[2400px] flex-1 px-4 py-5 focus:outline-none sm:px-6 lg:px-10 lg:py-6"
             >
               {children}
             </main>
+            <Footer
+              user={session}
+              mockAuthEnabled={mockAuthEnabled}
+              snmpMode={snmpMode}
+            />
           </ToastProvider>
         </ThemeProvider>
       </body>

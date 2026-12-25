@@ -32,8 +32,8 @@ const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
 };
 
 const BUTTON_SIZES: Record<ButtonSize, string> = {
-  sm: "min-h-[32px] px-3 py-1.5 text-xs",
-  md: "min-h-[36px] px-4 py-2 text-xs",
+  sm: "h-8 px-3 text-xs",
+  md: "h-9 px-4 text-sm",
 };
 
 export function Button({
@@ -78,7 +78,7 @@ export function Badge({
 }) {
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${BADGE_VARIANTS[variant]} ${className}`}
+      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium ${BADGE_VARIANTS[variant]} ${className}`}
     >
       {children}
     </span>
@@ -207,16 +207,16 @@ export function ModalHeader({
 }) {
   const modalCtx = useContext(ModalContext);
   return (
-    <div className="flex items-start justify-between gap-4 border-b border-zinc-200 bg-zinc-50/40 px-6 py-4 dark:border-zinc-800 dark:bg-zinc-950/30">
+    <div className="flex shrink-0 items-start justify-between gap-4 border-b border-zinc-200 bg-zinc-50/40 px-6 py-4 dark:border-zinc-800 dark:bg-zinc-950/30">
       <div className="flex flex-col gap-0.5">
         <h2
           id={modalCtx?.titleId}
-          className="text-[15px] font-semibold tracking-tight text-zinc-950 dark:text-white"
+          className="text-base font-semibold tracking-tight text-zinc-950 dark:text-white"
         >
           {title}
         </h2>
         {description && (
-          <p className="text-xs text-zinc-600 dark:text-zinc-400">
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">
             {description}
           </p>
         )}
@@ -230,6 +230,36 @@ export function ModalHeader({
       >
         <X className="h-4 w-4" />
       </button>
+    </div>
+  );
+}
+
+export function ModalBody({
+  className = "",
+  children,
+}: {
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className={`flex-1 overflow-y-auto px-6 py-5 ${className}`}>
+      {children}
+    </div>
+  );
+}
+
+export function ModalFooter({
+  className = "",
+  children,
+}: {
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className={`flex shrink-0 flex-wrap items-center justify-end gap-2.5 border-t border-zinc-200 bg-zinc-50/50 px-6 py-4 dark:border-zinc-800 dark:bg-zinc-950/40 ${className}`}
+    >
+      {children}
     </div>
   );
 }

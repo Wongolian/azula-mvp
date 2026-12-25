@@ -2,8 +2,8 @@ import { and, asc, desc, eq, gte, ilike, lte, or, sql, type SQL } from "drizzle-
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { auditLogs, db, outlets, pdus } from "@/db";
-import { writeAuditLog } from "@/lib/audit";
-import { handleApiError, requireAdmin } from "@/lib/authz";
+import { sanitizeAuditDetails, sanitizeAuditErrorMessage, writeAuditLog } from "@/lib/audit";
+import { AuthzError, handleApiError, requireAdmin } from "@/lib/authz";
 import { toCsv } from "@/lib/csv";
 import { formatMacDisplay } from "@/lib/mac";
 import {
@@ -13,6 +13,7 @@ import {
   parseJsonBody,
 } from "@/lib/security";
 import { getSession } from "@/lib/session";
+import { isSystemAuditAction } from "@/lib/ui-helpers";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -179,8 +180,11 @@ export async function POST(req: NextRequest) {
         );
       }
       if (filters?.action?.trim()) {
-        const safeAction = escapeLikePattern(filters.action.trim());
-        conds.push(ilike(auditLogs.action, `%${safeAction}%`));
+        const actionFilter = filters.action.trim();
+        if (!isSystemAuditAction(actionFilter)) {
+          throw new AuthzError("Invalid audit action filter", 400);
+        }
+        conds.push(eq(auditLogs.action, actionFilter));
       }
       const fromDate = parseDateQueryParam(filters?.from, "from", false);
       const toDate = parseDateQueryParam(filters?.to, "to", true);
@@ -207,7 +211,11 @@ export async function POST(req: NextRequest) {
         .limit(MAX_EXPORT_ROWS + 1);
 
       truncated = rows.length > MAX_EXPORT_ROWS;
-      exportRows = rows.slice(0, MAX_EXPORT_ROWS);
+      exportRows = rows.slice(0, MAX_EXPORT_ROWS).map((row) => ({
+        ...row,
+        errorMessage: sanitizeAuditErrorMessage(row.errorMessage),
+        details: sanitizeAuditDetails(row.details),
+      }));
     }
 
     const csv = toCsv(columns, exportRows);

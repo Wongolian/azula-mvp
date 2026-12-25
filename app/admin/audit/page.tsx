@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { desc, eq } from "drizzle-orm";
 import { AuditLogClient } from "@/components/AuditLogClient";
 import { auditLogs, db, outlets, pdus } from "@/db";
+import { sanitizeAuditDetails, sanitizeAuditErrorMessage } from "@/lib/audit";
 import { getSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -16,14 +17,16 @@ export default async function AuditPage() {
 
   if (!session.isAdmin) {
     return (
-      <div className="mx-auto max-w-lg rounded-xl border border-slate-800 bg-slate-900 p-8 text-center">
-        <h1 className="text-lg font-semibold text-white">Admin Access Required</h1>
-        <p className="mt-2 text-sm text-slate-400">
+      <div className="mx-auto max-w-lg rounded-xl border border-zinc-200 bg-white p-8 text-center shadow-2xs dark:border-zinc-800 dark:bg-zinc-900">
+        <h1 className="text-lg font-semibold text-zinc-950 dark:text-white">
+          Admin Access Required
+        </h1>
+        <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
           Only administrators can view the audit log.
         </p>
         <Link
           href="/"
-          className="mt-5 inline-block rounded-lg bg-indigo-600 px-4 py-2 text-xs font-medium text-white hover:bg-indigo-500"
+          className="mt-5 inline-block rounded-lg bg-blue-600 px-4 py-2 text-xs font-medium text-white transition hover:bg-blue-500"
         >
           Return to Dashboard
         </Link>
@@ -52,5 +55,11 @@ export default async function AuditPage() {
     .orderBy(desc(auditLogs.createdAt))
     .limit(100);
 
-  return <AuditLogClient initialLogs={rows} />;
+  const sanitizedRows = rows.map((row) => ({
+    ...row,
+    details: sanitizeAuditDetails(row.details),
+    errorMessage: sanitizeAuditErrorMessage(row.errorMessage),
+  }));
+
+  return <AuditLogClient initialLogs={sanitizedRows} />;
 }

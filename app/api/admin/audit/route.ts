@@ -1,13 +1,15 @@
 import { and, desc, eq, ilike, gte, lte, or } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { auditLogs, db, outlets, pdus } from "@/db";
-import { handleApiError, requireAdmin } from "@/lib/authz";
+import { sanitizeAuditDetails, sanitizeAuditErrorMessage } from "@/lib/audit";
+import { AuthzError, handleApiError, requireAdmin } from "@/lib/authz";
 import {
   escapeLikePattern,
   parseDateQueryParam,
   parseIntQueryParam,
 } from "@/lib/security";
 import { getSession } from "@/lib/session";
+import { isSystemAuditAction } from "@/lib/ui-helpers";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,8 +38,10 @@ export async function GET(req: NextRequest) {
     }
 
     if (action) {
-      const safeAction = escapeLikePattern(action);
-      conditions.push(ilike(auditLogs.action, `%${safeAction}%`));
+      if (!isSystemAuditAction(action)) {
+        throw new AuthzError("Invalid audit action filter", 400);
+      }
+      conditions.push(eq(auditLogs.action, action));
     }
 
     if (fromDate) {
@@ -70,7 +74,13 @@ export async function GET(req: NextRequest) {
       .orderBy(desc(auditLogs.createdAt))
       .limit(limit);
 
-    return NextResponse.json({ logs: rows });
+    const sanitizedLogs = rows.map((row) => ({
+      ...row,
+      details: sanitizeAuditDetails(row.details),
+      errorMessage: sanitizeAuditErrorMessage(row.errorMessage),
+    }));
+
+    return NextResponse.json({ logs: sanitizedLogs });
   } catch (err) {
     return handleApiError(err);
   }

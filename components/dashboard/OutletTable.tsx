@@ -1,11 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowDown, ArrowUp, ArrowUpDown, ExternalLink, Search } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  ExternalLink,
+  Search,
+} from "lucide-react";
 import type { AccessibleOutletRow } from "@/lib/authz";
 import { formatMacDisplay } from "@/lib/mac";
-import { getModelDisplayInfo } from "@/lib/pdu-models";
-import { getOutletStatusMeta, isNestedInteractiveEvent } from "@/lib/ui-helpers";
+import {
+  getOutletStatusMeta,
+  isNestedInteractiveEvent,
+} from "@/lib/ui-helpers";
 import { OutletControlPopover } from "../OutletControlPopover";
 import { EmptyState } from "../ui/EmptyState";
 import { CopyMacButton } from "../ui/MotionPrimitives";
@@ -27,7 +35,7 @@ interface OutletTableProps {
   onToggleBulkAllVisible: () => void;
   onPowerAction: (
     outlet: AccessibleOutletRow,
-    action: "ON" | "OFF" | "REBOOT"
+    action: "ON" | "OFF" | "REBOOT",
   ) => Promise<void>;
   onEditMetadata: (outlet: AccessibleOutletRow) => void;
   onClearFilters: () => void;
@@ -36,20 +44,29 @@ interface OutletTableProps {
 function renderSortIcon(key: SortKey, sortKey: SortKey, sortDir: SortDir) {
   if (sortKey !== key) {
     return (
-      <ArrowUpDown className="h-3 w-3 text-zinc-400 dark:text-zinc-500" aria-hidden="true" />
+      <ArrowUpDown
+        className="h-3 w-3 text-zinc-400 dark:text-zinc-500"
+        aria-hidden="true"
+      />
     );
   }
   return sortDir === "asc" ? (
-    <ArrowUp className="h-3 w-3 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+    <ArrowUp
+      className="h-3 w-3 text-blue-600 dark:text-blue-400"
+      aria-hidden="true"
+    />
   ) : (
-    <ArrowDown className="h-3 w-3 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+    <ArrowDown
+      className="h-3 w-3 text-blue-600 dark:text-blue-400"
+      aria-hidden="true"
+    />
   );
 }
 
 function getAriaSort(
   key: SortKey,
   sortKey: SortKey,
-  sortDir: SortDir
+  sortDir: SortDir,
 ): "ascending" | "descending" | "none" {
   if (sortKey !== key) return "none";
   return sortDir === "asc" ? "ascending" : "descending";
@@ -72,12 +89,14 @@ export function OutletTable({
   onEditMetadata,
   onClearFilters,
 }: OutletTableProps) {
-  const rowPy = density === "compact" ? "py-2" : "py-3.5";
+  const rowPy = density === "compact" ? "py-2" : "py-3";
   const controllableVisible = outlets.filter(
-    (o) => o.effectiveRole === "outlet_power" || o.effectiveRole === "pdu_power"
+    (o) =>
+      o.effectiveRole === "outlet_power" || o.effectiveRole === "pdu_power",
   );
+  const hasAnyControllable = controllableVisible.length > 0;
   const allVisibleSelected =
-    controllableVisible.length > 0 &&
+    hasAnyControllable &&
     controllableVisible.every((o) => selectedBulkIds.has(o.id));
 
   return (
@@ -113,24 +132,25 @@ export function OutletTable({
                 tabIndex={0}
                 onClick={() => onSelectOutlet(outlet)}
                 onKeyDown={(e) => {
-                  if (isNestedInteractiveEvent(e.target, e.currentTarget)) return;
+                  if (isNestedInteractiveEvent(e.target, e.currentTarget))
+                    return;
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
                     onSelectOutlet(outlet);
                   }
                 }}
-                className={`rounded-xl border p-3.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
-                  isSelected
+                className={`rounded-xl border p-3.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${isSelected
                     ? "border-blue-500/50 bg-blue-50/70 dark:border-blue-500/40 dark:bg-blue-500/10"
                     : "border-zinc-200 bg-white dark:border-zinc-800/80 dark:bg-zinc-900/90"
-                }`}
+                  }`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-2">
                     {canControl && (
                       <input
                         type="checkbox"
-                        aria-label={`Select outlet ${outlet.label || outlet.outletNumber}`}
+                        aria-label={`Select outlet ${outlet.label || outlet.outletNumber
+                          }`}
                         checked={selectedBulkIds.has(outlet.id)}
                         onChange={() => onToggleBulkOne(outlet)}
                         onClick={(e) => e.stopPropagation()}
@@ -159,11 +179,13 @@ export function OutletTable({
                       {outlet.connectedDeviceName || "Unassigned Device"}
                     </p>
                     <div
-                      className="mt-0.5 flex items-center gap-2"
+                      className="mt-0.5 flex flex-wrap items-center gap-2"
                       onClick={(e) => e.stopPropagation()}
                     >
                       {outlet.connectedMac ? (
-                        <CopyMacButton mac={formatMacDisplay(outlet.connectedMac)} />
+                        <CopyMacButton
+                          mac={formatMacDisplay(outlet.connectedMac)}
+                        />
                       ) : (
                         <span>No MAC</span>
                       )}
@@ -174,16 +196,26 @@ export function OutletTable({
                       >
                         {outlet.pduName}
                       </Link>
+                      {outlet.pduLocation ? (
+                        <>
+                          <span>·</span>
+                          <span>{outlet.pduLocation}</span>
+                        </>
+                      ) : null}
                     </div>
                   </div>
-                  <div onClick={(e) => e.stopPropagation()}>
-                    <OutletControlPopover
-                      outlet={outlet}
-                      busy={busyOutletId === outlet.id}
-                      onPowerAction={(action) => onPowerAction(outlet, action)}
-                      onEditMetadata={() => onEditMetadata(outlet)}
-                    />
-                  </div>
+                  {canControl ? (
+                    <div onClick={(e) => e.stopPropagation()}>
+                      <OutletControlPopover
+                        outlet={outlet}
+                        busy={busyOutletId === outlet.id}
+                        onPowerAction={(action) =>
+                          onPowerAction(outlet, action)
+                        }
+                        onEditMetadata={() => onEditMetadata(outlet)}
+                      />
+                    </div>
+                  ) : null}
                 </div>
               </div>
             );
@@ -196,40 +228,28 @@ export function OutletTable({
         <table className="w-full text-left text-sm">
           <thead className="sticky top-0 z-10 border-b border-zinc-200 bg-zinc-50/95 text-xs font-medium text-zinc-500 backdrop-blur-xs dark:border-zinc-800/80 dark:bg-zinc-950/90 dark:text-zinc-400">
             <tr>
-              <th scope="col" className="w-10 py-3 pl-4 pr-1">
-                <input
-                  type="checkbox"
-                  aria-label="Select all controllable outlets on this page"
-                  checked={allVisibleSelected}
-                  onChange={onToggleBulkAllVisible}
-                  disabled={controllableVisible.length === 0}
-                  className="h-4 w-4 rounded border-zinc-300 text-blue-600 focus:ring-blue-500 disabled:opacity-40 dark:border-zinc-700 dark:bg-zinc-900"
-                />
-              </th>
+              {hasAnyControllable ? (
+                <th scope="col" className="w-10 py-3 pl-4 pr-1">
+                  <input
+                    type="checkbox"
+                    aria-label="Select all controllable outlets on this page"
+                    checked={allVisibleSelected}
+                    onChange={onToggleBulkAllVisible}
+                    className="h-4 w-4 rounded border-zinc-300 text-blue-600 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-900"
+                  />
+                </th>
+              ) : null}
               <th
                 scope="col"
-                aria-sort={getAriaSort("outlet", sortKey, sortDir)}
+                aria-sort={getAriaSort("label", sortKey, sortDir)}
                 className="px-4 py-3"
               >
                 <button
                   type="button"
-                  onClick={() => onToggleSort("outlet")}
+                  onClick={() => onToggleSort("label")}
                   className="inline-flex items-center gap-1.5 hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:hover:text-white"
                 >
-                  Outlet {renderSortIcon("outlet", sortKey, sortDir)}
-                </button>
-              </th>
-              <th
-                scope="col"
-                aria-sort={getAriaSort("device", sortKey, sortDir)}
-                className="px-4 py-3"
-              >
-                <button
-                  type="button"
-                  onClick={() => onToggleSort("device")}
-                  className="inline-flex items-center gap-1.5 hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:hover:text-white"
-                >
-                  Connected Device &amp; MAC {renderSortIcon("device", sortKey, sortDir)}
+                  Label {renderSortIcon("label", sortKey, sortDir)}
                 </button>
               </th>
               <th
@@ -242,7 +262,46 @@ export function OutletTable({
                   onClick={() => onToggleSort("pdu")}
                   className="inline-flex items-center gap-1.5 hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:hover:text-white"
                 >
-                  PDU &amp; Location {renderSortIcon("pdu", sortKey, sortDir)}
+                  PDU Name {renderSortIcon("pdu", sortKey, sortDir)}
+                </button>
+              </th>
+              <th
+                scope="col"
+                aria-sort={getAriaSort("mac", sortKey, sortDir)}
+                className="px-4 py-3"
+              >
+                <button
+                  type="button"
+                  onClick={() => onToggleSort("mac")}
+                  className="inline-flex items-center gap-1.5 hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:hover:text-white"
+                >
+                  MAC {renderSortIcon("mac", sortKey, sortDir)}
+                </button>
+              </th>
+              <th
+                scope="col"
+                aria-sort={getAriaSort("outlet", sortKey, sortDir)}
+                className="px-4 py-3"
+              >
+                <button
+                  type="button"
+                  onClick={() => onToggleSort("outlet")}
+                  className="inline-flex items-center gap-1.5 hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:hover:text-white"
+                >
+                  Outlet Number {renderSortIcon("outlet", sortKey, sortDir)}
+                </button>
+              </th>
+              <th
+                scope="col"
+                aria-sort={getAriaSort("location", sortKey, sortDir)}
+                className="px-4 py-3"
+              >
+                <button
+                  type="button"
+                  onClick={() => onToggleSort("location")}
+                  className="inline-flex items-center gap-1.5 hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:hover:text-white"
+                >
+                  Location {renderSortIcon("location", sortKey, sortDir)}
                 </button>
               </th>
               <th
@@ -258,22 +317,28 @@ export function OutletTable({
                   Status {renderSortIcon("status", sortKey, sortDir)}
                 </button>
               </th>
-              <th scope="col" className="px-4 py-3 text-right">
-                Actions
-              </th>
+              {hasAnyControllable ? (
+                <th scope="col" className="px-4 py-3 text-right">
+                  Actions
+                </th>
+              ) : null}
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-200/80 dark:divide-zinc-800/60">
             {outlets.length === 0 ? (
               <tr>
-                <td colSpan={6}>
+                <td colSpan={6 + (hasAnyControllable ? 2 : 0)}>
                   <EmptyState
                     icon={<Search className="h-5 w-5" />}
                     title="No outlets match your filters"
                     description="Try clearing your search query or adjusting the status and tag filters."
                     action={
                       hasActiveFilters ? (
-                        <Button variant="outline" size="sm" onClick={onClearFilters}>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={onClearFilters}
+                        >
                           Clear Filters
                         </Button>
                       ) : undefined
@@ -285,10 +350,6 @@ export function OutletTable({
               outlets.map((outlet) => {
                 const isSelected = selectedOutletId === outlet.id;
                 const statusMeta = getOutletStatusMeta(outlet.status);
-                const info = getModelDisplayInfo(
-                  outlet.pduModel,
-                  outlet.pduVendorOidProfile
-                );
                 const canControl =
                   outlet.effectiveRole === "outlet_power" ||
                   outlet.effectiveRole === "pdu_power";
@@ -299,81 +360,83 @@ export function OutletTable({
                     tabIndex={0}
                     onClick={() => onSelectOutlet(outlet)}
                     onKeyDown={(e) => {
-                      if (isNestedInteractiveEvent(e.target, e.currentTarget)) return;
+                      if (isNestedInteractiveEvent(e.target, e.currentTarget))
+                        return;
                       if (e.key === "Enter" || e.key === " ") {
                         e.preventDefault();
                         onSelectOutlet(outlet);
                       }
                     }}
-                    className={`table-row-cv cursor-pointer border-l-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 ${
-                      isSelected
+                    className={`table-row-cv cursor-pointer border-l-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 ${isSelected
                         ? "border-l-blue-600 bg-blue-50/45 dark:border-l-blue-500 dark:bg-blue-500/7"
                         : "border-l-transparent hover:bg-zinc-50/80 dark:hover:bg-zinc-800/35"
-                    }`}
+                      }`}
                   >
+                    {hasAnyControllable ? (
+                      <td
+                        className={`${rowPy} pl-4 pr-1`}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {canControl ? (
+                          <input
+                            type="checkbox"
+                            aria-label={`Select outlet ${outlet.label || outlet.outletNumber
+                              }`}
+                            checked={selectedBulkIds.has(outlet.id)}
+                            onChange={() => onToggleBulkOne(outlet)}
+                            className="h-4 w-4 rounded border-zinc-300 text-blue-600 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-900"
+                          />
+                        ) : null}
+                      </td>
+                    ) : null}
                     <td
-                      className={`${rowPy} pl-4 pr-1`}
+                      className={`${rowPy} px-4 font-medium text-zinc-950 dark:text-white`}
+                    >
+                      {outlet.label || `Outlet ${outlet.outletNumber}`}
+                    </td>
+                    <td className={`${rowPy} whitespace-nowrap px-4`}>
+                      <Link
+                        href={`/pdu/${outlet.pduId}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="inline-flex w-fit items-center gap-1 font-medium text-blue-600 hover:underline dark:text-blue-400"
+                      >
+                        {outlet.pduName}
+                        <ExternalLink
+                          className="h-3 w-3 opacity-60"
+                          aria-hidden="true"
+                        />
+                      </Link>
+                    </td>
+                    <td
+                      className={`${rowPy} whitespace-nowrap px-4`}
                       onClick={(e) => e.stopPropagation()}
                     >
-                      {canControl ? (
-                        <input
-                          type="checkbox"
-                          aria-label={`Select outlet ${outlet.label || outlet.outletNumber}`}
-                          checked={selectedBulkIds.has(outlet.id)}
-                          onChange={() => onToggleBulkOne(outlet)}
-                          className="h-4 w-4 rounded border-zinc-300 text-blue-600 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-900"
+                      {outlet.connectedMac ? (
+                        <CopyMacButton
+                          mac={formatMacDisplay(outlet.connectedMac)}
+                          className="-ml-1.5"
                         />
-                      ) : null}
-                    </td>
-                    <td className={`${rowPy} px-4`}>
-                      <div className="flex items-center gap-2.5">
-                        <Badge variant="neutral" className="font-mono">
-                          #{String(outlet.outletNumber).padStart(2, "0")}
-                        </Badge>
-                        <span className="font-medium text-zinc-950 dark:text-white">
-                          {outlet.label || `Outlet ${outlet.outletNumber}`}
+                      ) : (
+                        <span className="text-zinc-400 dark:text-zinc-500">
+                          —
                         </span>
-                      </div>
+                      )}
                     </td>
-                    <td className={`${rowPy} px-4`}>
-                      <div className="flex flex-col gap-0.5">
-                        <span className="font-medium text-zinc-900 dark:text-zinc-200">
-                          {outlet.connectedDeviceName || (
-                            <span className="text-zinc-400 dark:text-zinc-500">
-                              Unassigned
-                            </span>
-                          )}
+                    <td className={`${rowPy} whitespace-nowrap px-4`}>
+                      <Badge variant="neutral" className="font-mono">
+                        #{String(outlet.outletNumber).padStart(2, "0")}
+                      </Badge>
+                    </td>
+                    <td
+                      className={`${rowPy} px-4 text-zinc-600 dark:text-zinc-400`}
+                    >
+                      {outlet.pduLocation || (
+                        <span className="text-zinc-400 dark:text-zinc-500">
+                          —
                         </span>
-                        <div onClick={(e) => e.stopPropagation()}>
-                          {outlet.connectedMac ? (
-                            <CopyMacButton
-                              mac={formatMacDisplay(outlet.connectedMac)}
-                            />
-                          ) : (
-                            <span className="text-xs text-zinc-400 dark:text-zinc-500">
-                              —
-                            </span>
-                          )}
-                        </div>
-                      </div>
+                      )}
                     </td>
-                    <td className={`${rowPy} px-4`}>
-                      <div className="flex flex-col gap-0.5">
-                        <Link
-                          href={`/pdu/${outlet.pduId}`}
-                          onClick={(e) => e.stopPropagation()}
-                          className="inline-flex w-fit items-center gap-1 font-medium text-blue-600 hover:underline dark:text-blue-400"
-                        >
-                          {outlet.pduName}
-                          <ExternalLink className="h-3 w-3 opacity-60" aria-hidden="true" />
-                        </Link>
-                        <span className="text-xs text-zinc-500 dark:text-zinc-400">
-                          {info.manufacturer} {info.modelLabel}
-                          {outlet.pduLocation ? ` · ${outlet.pduLocation}` : ""}
-                        </span>
-                      </div>
-                    </td>
-                    <td className={`${rowPy} px-4`}>
+                    <td className={`${rowPy} whitespace-nowrap px-4`}>
                       <Badge variant={statusMeta.variant}>
                         <span
                           className={`h-1.5 w-1.5 rounded-full ${statusMeta.dotClass}`}
@@ -382,17 +445,23 @@ export function OutletTable({
                         {statusMeta.label}
                       </Badge>
                     </td>
-                    <td
-                      className={`${rowPy} px-4 text-right`}
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <OutletControlPopover
-                        outlet={outlet}
-                        busy={busyOutletId === outlet.id}
-                        onPowerAction={(action) => onPowerAction(outlet, action)}
-                        onEditMetadata={() => onEditMetadata(outlet)}
-                      />
-                    </td>
+                    {hasAnyControllable ? (
+                      <td
+                        className={`${rowPy} whitespace-nowrap px-4 text-right`}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {canControl ? (
+                          <OutletControlPopover
+                            outlet={outlet}
+                            busy={busyOutletId === outlet.id}
+                            onPowerAction={(action) =>
+                              onPowerAction(outlet, action)
+                            }
+                            onEditMetadata={() => onEditMetadata(outlet)}
+                          />
+                        ) : null}
+                      </td>
+                    ) : null}
                   </tr>
                 );
               })

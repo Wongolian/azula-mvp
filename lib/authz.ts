@@ -490,12 +490,21 @@ export interface PaginatedOutletsResult {
   availableTags: string[];
 }
 
+export type OutletSortKey =
+  | "label"
+  | "pdu"
+  | "mac"
+  | "outlet"
+  | "location"
+  | "status"
+  | "device";
+
 export interface OutletQueryOptions {
   q?: string;
   status?: "ON" | "OFF" | "UNKNOWN";
   tag?: string;
   pduId?: string;
-  sortKey?: "outlet" | "device" | "pdu" | "status";
+  sortKey?: OutletSortKey;
   sortDir?: "asc" | "desc";
   page?: number;
   pageSize?: number;
@@ -608,13 +617,19 @@ export async function getAccessibleOutletsPaginated(
 
   const dirFn = options.sortDir === "desc" ? desc : asc;
   const orderByCols =
-    options.sortKey === "outlet"
-      ? [dirFn(outlets.outletNumber), asc(pdus.name), asc(outlets.id)]
-      : options.sortKey === "device"
-        ? [dirFn(outlets.connectedDeviceName), asc(pdus.name), asc(outlets.outletNumber), asc(outlets.id)]
-        : options.sortKey === "status"
-          ? [dirFn(outlets.status), asc(pdus.name), asc(outlets.outletNumber), asc(outlets.id)]
-          : [dirFn(pdus.name), asc(outlets.outletNumber), asc(outlets.id)];
+    options.sortKey === "label"
+      ? [dirFn(outlets.label), asc(pdus.name), asc(outlets.outletNumber), asc(outlets.id)]
+      : options.sortKey === "mac"
+        ? [dirFn(outlets.connectedMac), asc(pdus.name), asc(outlets.outletNumber), asc(outlets.id)]
+        : options.sortKey === "outlet"
+          ? [dirFn(outlets.outletNumber), asc(pdus.name), asc(outlets.id)]
+          : options.sortKey === "location"
+            ? [dirFn(pdus.location), asc(pdus.name), asc(outlets.outletNumber), asc(outlets.id)]
+            : options.sortKey === "device"
+              ? [dirFn(outlets.connectedDeviceName), asc(pdus.name), asc(outlets.outletNumber), asc(outlets.id)]
+              : options.sortKey === "status"
+                ? [dirFn(outlets.status), asc(pdus.name), asc(outlets.outletNumber), asc(outlets.id)]
+                : [dirFn(pdus.name), asc(outlets.outletNumber), asc(outlets.id)];
 
   const rows = await db
     .select({

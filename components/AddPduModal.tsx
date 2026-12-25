@@ -31,7 +31,7 @@ import {
   SwitchField,
   TextInput,
 } from "./ui/FormFields";
-import { Badge, Button, Modal, ModalHeader } from "./ui/primitives";
+import { Badge, Button, Modal, ModalBody, ModalFooter, ModalHeader } from "./ui/primitives";
 
 interface AddPduModalProps {
   open: boolean;
@@ -260,8 +260,9 @@ export function AddPduModal({ open, onClose, onCreated }: AddPduModalProps) {
 
       <form
         onSubmit={handleSubmit}
-        className="flex flex-col gap-5 overflow-y-auto p-6"
+        className="flex min-h-0 flex-1 flex-col"
       >
+        <ModalBody className="flex flex-col gap-5">
         {error && (
           <div
             role="alert"
@@ -511,8 +512,10 @@ export function AddPduModal({ open, onClose, onCreated }: AddPduModalProps) {
           />
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 pt-4 dark:border-zinc-800">
-          <div className="flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+        </ModalBody>
+
+        <ModalFooter className="justify-between">
+          <div className="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
             <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
             {isAutoMode
               ? walkResult
@@ -556,7 +559,7 @@ export function AddPduModal({ open, onClose, onCreated }: AddPduModalProps) {
               )}
             </Button>
           </div>
-        </div>
+        </ModalFooter>
       </form>
     </Modal>
   );

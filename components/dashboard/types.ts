@@ -1,6 +1,13 @@
 import type { AccessibleOutletRow } from "@/lib/authz";
 
-export type SortKey = "outlet" | "device" | "pdu" | "status";
+export type SortKey =
+  | "label"
+  | "pdu"
+  | "mac"
+  | "outlet"
+  | "location"
+  | "status"
+  | "device";
 export type SortDir = "asc" | "desc";
 export type DashboardView = "outlets" | "pdus";
 export type StatusFilter = "ALL" | "ON" | "OFF" | "UNKNOWN";

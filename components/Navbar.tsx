@@ -111,55 +111,77 @@ export function Navbar({ user, mockAuthEnabled, snmpMode }: NavbarProps) {
   ].filter((item) => item.show);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-zinc-200 bg-white/85 backdrop-blur-md dark:border-zinc-800/80 dark:bg-[#090b12]/90">
-      <div className="mx-auto flex h-14 w-full max-w-[2400px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-10">
+    <header className="sticky top-0 z-40 border-b border-zinc-200/90 bg-white/90 backdrop-blur-md dark:border-zinc-800/90 dark:bg-[#070a14]/90">
+      <div className="mx-auto flex h-16 w-full max-w-[2400px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-10">
         <div className="flex items-center gap-5">
           <Link
             href="/"
-            className="flex items-center gap-2.5 text-sm font-semibold tracking-tight text-zinc-950 dark:text-white"
+            className="flex items-center gap-2.5 rounded-lg text-base font-semibold tracking-tight text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-white"
           >
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-600 text-white shadow-2xs">
-              <Zap className="h-3.5 w-3.5" />
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white shadow-2xs ring-1 ring-inset ring-white/15">
+              <Zap className="h-4 w-4" aria-hidden="true" />
             </span>
-            <span>Azula PDU</span>
+            <span>
+              Azula{" "}
+              <span className="font-normal text-zinc-500 dark:text-zinc-400">
+                PDU
+              </span>
+            </span>
           </Link>
 
           {user && (
-            <nav aria-label="Primary" className="hidden items-center gap-1 md:flex">
-              {navLinks.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-                      item.active
-                        ? "bg-zinc-100 text-zinc-950 shadow-2xs dark:bg-zinc-800 dark:text-white"
-                        : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-800/70 dark:hover:text-white"
-                    }`}
-                  >
-                    <span className="inline-flex items-center gap-1.5">
-                      <Icon className={`h-3.5 w-3.5 ${item.active ? "text-blue-600 dark:text-blue-400" : ""}`} />
-                      {item.label}
-                    </span>
-                  </Link>
-                );
-              })}
-            </nav>
+            <>
+              <span
+                aria-hidden="true"
+                className="hidden h-5 w-px bg-zinc-200 md:block dark:bg-zinc-800"
+              />
+              <nav aria-label="Primary" className="hidden items-center gap-1 md:flex">
+                {navLinks.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      aria-current={item.active ? "page" : undefined}
+                      className={`relative flex h-16 items-center px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 ${
+                        item.active
+                          ? "text-zinc-950 dark:text-white"
+                          : "text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2 rounded-md px-1.5 py-1 transition-colors hover:bg-zinc-100/80 dark:hover:bg-zinc-800/50">
+                        <Icon
+                          className={`h-4 w-4 ${
+                            item.active
+                              ? "text-blue-600 dark:text-blue-400"
+                              : "text-zinc-400 dark:text-zinc-500"
+                          }`}
+                          aria-hidden="true"
+                        />
+                        {item.label}
+                      </span>
+                      {item.active && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-blue-600 dark:bg-blue-400"
+                        />
+                      )}
+                    </Link>
+                  );
+                })}
+              </nav>
+            </>
           )}
         </div>
 
-        <div className="flex items-center gap-2">
-          {(snmpMode === "mock" || mockAuthEnabled) && (
-            <span
-              title="Demo environment: simulated SNMP and/or mock persona switcher active"
-              className="hidden items-center gap-1.5 rounded-full border border-blue-500/30 bg-blue-50 px-2.5 py-0.5 text-[11px] font-medium text-blue-700 sm:inline-flex dark:bg-blue-500/10 dark:text-blue-300"
-            >
-              Demo Mode
-            </span>
-          )}
+        <div className="flex items-center gap-2.5">
           <span
-            className={`hidden items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium sm:inline-flex ${
+            title={
+              snmpMode === "mock" || mockAuthEnabled
+                ? `SNMP ${snmpMode.toUpperCase()} · Demo environment active`
+                : `SNMP ${snmpMode.toUpperCase()}`
+            }
+            className={`hidden items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium sm:inline-flex ${
               snmpMode === "live"
                 ? "border-emerald-500/30 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"
                 : "border-amber-500/30 bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300"
@@ -169,8 +191,14 @@ export function Navbar({ user, mockAuthEnabled, snmpMode }: NavbarProps) {
               className={`h-1.5 w-1.5 rounded-full ${
                 snmpMode === "live" ? "bg-emerald-500" : "bg-amber-500"
               }`}
+              aria-hidden="true"
             />
-            SNMP {snmpMode.toUpperCase()}
+            <span>SNMP {snmpMode.toUpperCase()}</span>
+            {(snmpMode === "mock" || mockAuthEnabled) && (
+              <span className="border-l border-current/20 pl-2 text-[11px] font-medium text-blue-700 dark:text-blue-300">
+                Demo
+              </span>
+            )}
           </span>
 
           <ThemeToggle />
@@ -181,7 +209,7 @@ export function Navbar({ user, mockAuthEnabled, snmpMode }: NavbarProps) {
               disabled={switching}
               value={currentMockKey}
               onChange={(e) => switchAccount(e.target.value)}
-              className="hidden h-9 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-800 focus:border-blue-500 focus:outline-none sm:block dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"
+              className="hidden h-9 rounded-lg border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-800 transition-colors hover:border-zinc-300 focus:border-blue-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 sm:block dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-zinc-700"
             >
               <option value="admin">Admin</option>
               <option value="ops">NetOps Operator</option>
@@ -190,18 +218,22 @@ export function Navbar({ user, mockAuthEnabled, snmpMode }: NavbarProps) {
           )}
 
           {user && (
-            <div className="hidden items-center gap-2 border-l border-zinc-200 pl-2.5 sm:flex dark:border-zinc-800">
+            <div className="hidden items-center gap-2.5 border-l border-zinc-200 pl-3 sm:flex dark:border-zinc-800">
               <div
                 title={`${user.name} (${user.email})`}
-                className="flex h-7 w-7 items-center justify-center rounded-full border border-zinc-200 bg-zinc-100 text-[11px] font-semibold text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
+                className={`flex h-8 w-8 items-center justify-center rounded-full border text-xs font-semibold ${
+                  user.isAdmin
+                    ? "border-blue-500/40 bg-blue-50 text-blue-700 dark:border-blue-500/40 dark:bg-blue-500/15 dark:text-blue-200"
+                    : "border-zinc-200 bg-zinc-100 text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
+                }`}
               >
                 {getInitials(user.name)}
               </div>
               <div className="hidden text-left lg:block">
-                <p className="text-xs font-medium leading-none text-zinc-900 dark:text-zinc-200">
+                <p className="text-xs font-semibold leading-none text-zinc-950 dark:text-zinc-100">
                   {user.name}
                 </p>
-                <p className="mt-0.5 text-[11px] leading-none text-zinc-500 dark:text-zinc-400">
+                <p className="mt-1 text-[11px] leading-none text-zinc-500 dark:text-zinc-400">
                   {user.email}
                 </p>
               </div>
@@ -209,11 +241,11 @@ export function Navbar({ user, mockAuthEnabled, snmpMode }: NavbarProps) {
                 type="button"
                 onClick={handleLogout}
                 disabled={switching}
-                aria-label="Sign Out"
-                title="Sign Out"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-600 transition hover:border-zinc-300 hover:bg-zinc-50 hover:text-zinc-950 disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:text-white"
+                aria-label="Sign out"
+                title="Sign out"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-600 transition hover:border-zinc-300 hover:bg-zinc-50 hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:text-white"
               >
-                <LogOut className="h-3.5 w-3.5" />
+                <LogOut className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
           )}

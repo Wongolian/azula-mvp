@@ -28,13 +28,23 @@ export async function GET(req: NextRequest) {
     }
 
     const sortKeyParam = sp.get("sortKey");
-    let sortKey: "outlet" | "device" | "pdu" | "status" = "pdu";
+    let sortKey:
+      | "label"
+      | "pdu"
+      | "mac"
+      | "outlet"
+      | "location"
+      | "status"
+      | "device" = "pdu";
     if (sortKeyParam) {
       if (
-        sortKeyParam === "outlet" ||
-        sortKeyParam === "device" ||
+        sortKeyParam === "label" ||
         sortKeyParam === "pdu" ||
-        sortKeyParam === "status"
+        sortKeyParam === "mac" ||
+        sortKeyParam === "outlet" ||
+        sortKeyParam === "location" ||
+        sortKeyParam === "status" ||
+        sortKeyParam === "device"
       ) {
         sortKey = sortKeyParam;
       } else {

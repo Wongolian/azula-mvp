@@ -33,7 +33,7 @@ import { CopyMacButton, PowerActionGroup } from "./ui/MotionPrimitives";
 import { PaginationBar } from "./ui/PaginationBar";
 import { ResponsiveInspector } from "./ui/ResponsiveInspector";
 import { useToast } from "./ui/ToastProvider";
-import { Badge, Button, Modal, ModalHeader } from "./ui/primitives";
+import { Badge, Button, Modal, ModalBody, ModalFooter, ModalHeader } from "./ui/primitives";
 import {
   findOutletPageIndex,
   getOutletStatusMeta,
@@ -765,9 +765,7 @@ export function PduDetailClient({
                         onPowerAction={(action) => runOutletPower(outlet, action)}
                         onEditMetadata={() => openEditModal(outlet)}
                       />
-                    ) : (
-                      <span className="text-xs text-zinc-500">Read-Only</span>
-                    )}
+                    ) : null}
                   </div>
                 </div>
               );
@@ -776,73 +774,83 @@ export function PduDetailClient({
           )}
 
           {/* Desktop table */}
-          {displayView !== "map" && (
+          {displayView !== "map" && (() => {
+            const hasAnyControllableOnPage = pagedOutlets.some(
+              (o) =>
+                o.effectiveRole === "outlet_power" ||
+                o.effectiveRole === "pdu_power"
+            );
+            return (
           <div className="hidden overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-2xs md:block dark:border-zinc-800 dark:bg-zinc-900/60">
             <div className="overflow-x-auto">
               <table className="min-w-full divide-y divide-zinc-200 text-sm dark:divide-zinc-800">
                 <thead className="sticky top-0 z-10 bg-zinc-50/95 text-left text-xs font-medium text-zinc-500 backdrop-blur-xs dark:bg-zinc-950/90 dark:text-zinc-400">
                   <tr>
-                    <th className="w-10 px-4 py-3">
-                      <input
-                        type="checkbox"
-                        aria-label="Select all controllable outlets on page"
-                        checked={(() => {
-                          const controllable = pagedOutlets.filter(
-                            (o) =>
-                              o.effectiveRole === "outlet_power" ||
-                              o.effectiveRole === "pdu_power"
-                          );
-                          return (
-                            controllable.length > 0 &&
-                            controllable.every((o) => selectedBulkMap.has(o.id))
-                          );
-                        })()}
-                        onChange={(e) => {
-                          if (bulkSubmitting) return;
-                          const controllable = pagedOutlets.filter(
-                            (o) =>
-                              o.effectiveRole === "outlet_power" ||
-                              o.effectiveRole === "pdu_power"
-                          );
-                          setSelectedBulkMap((prev) => {
-                            const next = new Map(prev);
-                            if (e.target.checked) {
-                              let capped = false;
-                              for (const o of controllable) {
-                                if (next.has(o.id)) continue;
-                                if (next.size >= MAX_BULK_SELECTION) {
-                                  capped = true;
-                                  break;
+                    {hasAnyControllableOnPage ? (
+                      <th className="w-10 px-4 py-3">
+                        <input
+                          type="checkbox"
+                          aria-label="Select all controllable outlets on page"
+                          checked={(() => {
+                            const controllable = pagedOutlets.filter(
+                              (o) =>
+                                o.effectiveRole === "outlet_power" ||
+                                o.effectiveRole === "pdu_power"
+                            );
+                            return (
+                              controllable.length > 0 &&
+                              controllable.every((o) => selectedBulkMap.has(o.id))
+                            );
+                          })()}
+                          onChange={(e) => {
+                            if (bulkSubmitting) return;
+                            const controllable = pagedOutlets.filter(
+                              (o) =>
+                                o.effectiveRole === "outlet_power" ||
+                                o.effectiveRole === "pdu_power"
+                            );
+                            setSelectedBulkMap((prev) => {
+                              const next = new Map(prev);
+                              if (e.target.checked) {
+                                let capped = false;
+                                for (const o of controllable) {
+                                  if (next.has(o.id)) continue;
+                                  if (next.size >= MAX_BULK_SELECTION) {
+                                    capped = true;
+                                    break;
+                                  }
+                                  next.set(o.id, toPduBulkMeta(o));
                                 }
-                                next.set(o.id, toPduBulkMeta(o));
+                                if (capped) {
+                                  toast.warning(
+                                    "Selection Limit Reached",
+                                    `Selected up to the maximum of ${MAX_BULK_SELECTION} outlets.`
+                                  );
+                                }
+                              } else {
+                                for (const o of controllable) next.delete(o.id);
                               }
-                              if (capped) {
-                                toast.warning(
-                                  "Selection Limit Reached",
-                                  `Selected up to the maximum of ${MAX_BULK_SELECTION} outlets.`
-                                );
-                              }
-                            } else {
-                              for (const o of controllable) next.delete(o.id);
-                            }
-                            return next;
-                          });
-                        }}
-                        className="h-4 w-4 rounded border-zinc-300 text-blue-600 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-950"
-                      />
-                    </th>
+                              return next;
+                            });
+                          }}
+                          className="h-4 w-4 rounded border-zinc-300 text-blue-600 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-950"
+                        />
+                      </th>
+                    ) : null}
                     <th className="px-4 py-3">#</th>
                     <th className="px-4 py-3">Label</th>
                     <th className="px-4 py-3">Connected Device</th>
                     <th className="px-4 py-3">Connected MAC</th>
                     <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3 text-right">Power &amp; Metadata</th>
+                    {hasAnyControllableOnPage ? (
+                      <th className="px-4 py-3 text-right">Power &amp; Metadata</th>
+                    ) : null}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-zinc-200/80 dark:divide-zinc-800/80">
                   {pagedOutlets.length === 0 ? (
                     <tr>
-                      <td colSpan={7}>
+                      <td colSpan={5 + (hasAnyControllableOnPage ? 2 : 0)}>
                         <EmptyState
                           title="No Outlets Match Your Filter"
                           description="Try clearing your search query or checking a different outlet number or MAC address."
@@ -893,20 +901,22 @@ export function PduDetailClient({
                             : "border-l-transparent hover:bg-zinc-50 dark:hover:bg-zinc-900/80"
                         }`}
                       >
-                        <td
-                          className="px-4 py-3"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          {canControl ? (
-                            <input
-                              type="checkbox"
-                              aria-label={`Select outlet #${outlet.outletNumber}`}
-                              checked={selectedBulkMap.has(outlet.id)}
-                              onChange={() => toggleBulkOne(outlet)}
-                              className="h-4 w-4 rounded border-zinc-300 text-blue-600 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-950"
-                            />
-                          ) : null}
-                        </td>
+                        {hasAnyControllableOnPage ? (
+                          <td
+                            className="px-4 py-3"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            {canControl ? (
+                              <input
+                                type="checkbox"
+                                aria-label={`Select outlet #${outlet.outletNumber}`}
+                                checked={selectedBulkMap.has(outlet.id)}
+                                onChange={() => toggleBulkOne(outlet)}
+                                className="h-4 w-4 rounded border-zinc-300 text-blue-600 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-950"
+                              />
+                            ) : null}
+                          </td>
+                        ) : null}
                         <td className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums text-zinc-600 dark:text-zinc-300">
                           {outlet.outletNumber}
                         </td>
@@ -930,20 +940,23 @@ export function PduDetailClient({
                             {statusMeta.label}
                           </Badge>
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-right">
-                          {canControl ? (
-                            <OutletControlPopover
-                              outlet={outlet}
-                              busy={isBusy}
-                              onPowerAction={(action) =>
-                                runOutletPower(outlet, action)
-                              }
-                              onEditMetadata={() => openEditModal(outlet)}
-                            />
-                          ) : (
-                            <span className="text-xs text-zinc-500">Read-Only</span>
-                          )}
-                        </td>
+                        {hasAnyControllableOnPage ? (
+                          <td
+                            className="whitespace-nowrap px-4 py-3 text-right"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            {canControl ? (
+                              <OutletControlPopover
+                                outlet={outlet}
+                                busy={isBusy}
+                                onPowerAction={(action) =>
+                                  runOutletPower(outlet, action)
+                                }
+                                onEditMetadata={() => openEditModal(outlet)}
+                              />
+                            ) : null}
+                          </td>
+                        ) : null}
                       </tr>
                     );
                   }))}
@@ -951,7 +964,8 @@ export function PduDetailClient({
               </table>
             </div>
           </div>
-          )}
+          );
+          })()}
 
           {displayView !== "map" && filteredOutlets.length > 0 && (
             <PaginationBar
@@ -1145,45 +1159,47 @@ export function PduDetailClient({
               description={pdu.name}
               onClose={() => setEditingOutlet(null)}
             />
-            <form onSubmit={saveMetadata} className="flex flex-col gap-4 p-6">
-              <FormAlert message={editError} />
-              <FormField id="pdu-edit-label" label="Outlet Label">
-                <TextInput
-                  id="pdu-edit-label"
-                  value={editLabel}
-                  onChange={(e) => setEditLabel(e.target.value)}
-                />
-              </FormField>
-              <FormField id="pdu-edit-device" label="Connected Device Name">
-                <TextInput
-                  id="pdu-edit-device"
-                  value={editDevice}
-                  onChange={(e) => setEditDevice(e.target.value)}
-                />
-              </FormField>
-              <FormField
-                id="pdu-edit-mac"
-                label="Connected MAC Address"
-                labelAction={
-                  <button
-                    type="button"
-                    onClick={() => setEditMac(DEFAULT_OUTLET_MAC_DISPLAY)}
-                    className="text-[11px] font-medium text-blue-600 hover:text-blue-500 dark:text-blue-400 dark:hover:text-blue-300"
-                  >
-                    Reset to Default
-                  </button>
-                }
-              >
-                <TextInput
+            <form onSubmit={saveMetadata} className="flex min-h-0 flex-1 flex-col">
+              <ModalBody className="flex flex-col gap-4">
+                <FormAlert message={editError} />
+                <FormField id="pdu-edit-label" label="Outlet Label">
+                  <TextInput
+                    id="pdu-edit-label"
+                    value={editLabel}
+                    onChange={(e) => setEditLabel(e.target.value)}
+                  />
+                </FormField>
+                <FormField id="pdu-edit-device" label="Connected Device Name">
+                  <TextInput
+                    id="pdu-edit-device"
+                    value={editDevice}
+                    onChange={(e) => setEditDevice(e.target.value)}
+                  />
+                </FormField>
+                <FormField
                   id="pdu-edit-mac"
-                  mono
-                  invalid={Boolean(editError)}
-                  placeholder={DEFAULT_OUTLET_MAC_DISPLAY}
-                  value={editMac}
-                  onChange={(e) => setEditMac(formatMacInput(e.target.value))}
-                />
-              </FormField>
-              <div className="flex justify-end gap-2 pt-2">
+                  label="Connected MAC Address"
+                  labelAction={
+                    <button
+                      type="button"
+                      onClick={() => setEditMac(DEFAULT_OUTLET_MAC_DISPLAY)}
+                      className="text-xs font-medium text-blue-600 hover:text-blue-500 dark:text-blue-400 dark:hover:text-blue-300"
+                    >
+                      Reset to Default
+                    </button>
+                  }
+                >
+                  <TextInput
+                    id="pdu-edit-mac"
+                    mono
+                    invalid={Boolean(editError)}
+                    placeholder={DEFAULT_OUTLET_MAC_DISPLAY}
+                    value={editMac}
+                    onChange={(e) => setEditMac(formatMacInput(e.target.value))}
+                  />
+                </FormField>
+              </ModalBody>
+              <ModalFooter>
                 <Button
                   variant="outline"
                   onClick={() => setEditingOutlet(null)}
@@ -1194,7 +1210,7 @@ export function PduDetailClient({
                   <Check className="h-3.5 w-3.5" />
                   {savingEdit ? "Saving..." : "Save"}
                 </Button>
-              </div>
+              </ModalFooter>
             </form>
           </>
         )}
@@ -1240,31 +1256,31 @@ export function PduDetailClient({
           onClose={() => setPduRebootOpen(false)}
           disableClose={pduRebooting}
         />
-        <div className="flex flex-col gap-4 p-6">
-          <div className="flex items-start gap-3 rounded-lg border border-rose-500/25 bg-rose-50 p-3 text-xs text-rose-900 dark:bg-rose-500/10 dark:text-rose-200">
+        <ModalBody>
+          <div className="flex items-start gap-3 rounded-lg border border-rose-500/25 bg-rose-50 p-3.5 text-sm text-rose-900 dark:bg-rose-500/10 dark:text-rose-200">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" aria-hidden="true" />
             <span>
               Issuing <code className="font-mono font-semibold">PDU_REBOOT</code> will
               power-cycle the PDU and all {pdu.outletCount} outlets.
             </span>
           </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button
-              variant="outline"
-              disabled={pduRebooting}
-              onClick={() => setPduRebootOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              variant="danger"
-              disabled={pduRebooting}
-              onClick={runPduReboot}
-            >
-              {pduRebooting ? "Rebooting..." : "Confirm PDU Reboot"}
-            </Button>
-          </div>
-        </div>
+        </ModalBody>
+        <ModalFooter>
+          <Button
+            variant="outline"
+            disabled={pduRebooting}
+            onClick={() => setPduRebootOpen(false)}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="danger"
+            disabled={pduRebooting}
+            onClick={runPduReboot}
+          >
+            {pduRebooting ? "Rebooting..." : "Confirm PDU Reboot"}
+          </Button>
+        </ModalFooter>
       </Modal>
     </div>
   );

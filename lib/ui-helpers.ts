@@ -172,6 +172,69 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   ADMIN_CSV_EXPORT: "CSV Export Downloaded",
 };
 
+export const SYSTEM_AUDIT_ACTION_GROUPS: ReadonlyArray<{
+  label: string;
+  actions: ReadonlyArray<{ value: string; label: string }>;
+}> = [
+  {
+    label: "Power Operations",
+    actions: [
+      { value: "OUTLET_ON", label: AUDIT_ACTION_LABELS.OUTLET_ON },
+      { value: "OUTLET_OFF", label: AUDIT_ACTION_LABELS.OUTLET_OFF },
+      { value: "OUTLET_REBOOT", label: AUDIT_ACTION_LABELS.OUTLET_REBOOT },
+      { value: "PDU_REBOOT", label: AUDIT_ACTION_LABELS.PDU_REBOOT },
+      { value: "PDU_POLL", label: AUDIT_ACTION_LABELS.PDU_POLL },
+    ],
+  },
+  {
+    label: "Inventory & Metadata",
+    actions: [
+      {
+        value: "OUTLET_METADATA_UPDATE",
+        label: AUDIT_ACTION_LABELS.OUTLET_METADATA_UPDATE,
+      },
+      { value: "ADMIN_PDU_CREATE", label: AUDIT_ACTION_LABELS.ADMIN_PDU_CREATE },
+      { value: "ADMIN_PDU_UPDATE", label: AUDIT_ACTION_LABELS.ADMIN_PDU_UPDATE },
+      { value: "ADMIN_PDU_DELETE", label: AUDIT_ACTION_LABELS.ADMIN_PDU_DELETE },
+    ],
+  },
+  {
+    label: "Teams & Access Grants",
+    actions: [
+      { value: "ADMIN_TEAM_CREATE", label: AUDIT_ACTION_LABELS.ADMIN_TEAM_CREATE },
+      { value: "ADMIN_TEAM_UPDATE", label: AUDIT_ACTION_LABELS.ADMIN_TEAM_UPDATE },
+      { value: "ADMIN_TEAM_DELETE", label: AUDIT_ACTION_LABELS.ADMIN_TEAM_DELETE },
+      {
+        value: "ADMIN_GRANT_CREATE",
+        label: AUDIT_ACTION_LABELS.ADMIN_GRANT_CREATE,
+      },
+      {
+        value: "ADMIN_GRANT_DELETE",
+        label: AUDIT_ACTION_LABELS.ADMIN_GRANT_DELETE,
+      },
+    ],
+  },
+  {
+    label: "Diagnostics & Exports",
+    actions: [
+      { value: "ADMIN_SNMP_TEST", label: AUDIT_ACTION_LABELS.ADMIN_SNMP_TEST },
+      {
+        value: "ADMIN_SNMP_DISCOVER",
+        label: AUDIT_ACTION_LABELS.ADMIN_SNMP_DISCOVER,
+      },
+      { value: "ADMIN_CSV_EXPORT", label: AUDIT_ACTION_LABELS.ADMIN_CSV_EXPORT },
+    ],
+  },
+];
+
+export const SYSTEM_AUDIT_ACTIONS: ReadonlyArray<string> = Object.keys(
+  AUDIT_ACTION_LABELS
+);
+
+export function isSystemAuditAction(action: string): boolean {
+  return Object.prototype.hasOwnProperty.call(AUDIT_ACTION_LABELS, action);
+}
+
 export function formatAuditActionLabel(action: string): string {
   if (AUDIT_ACTION_LABELS[action]) {
     return AUDIT_ACTION_LABELS[action];

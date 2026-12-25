@@ -14,7 +14,7 @@ export function FormAlert({ message, variant = "error" }: FormAlertProps) {
   return (
     <div
       role={isError ? "alert" : "status"}
-      className={`animate-mask-reveal flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs leading-relaxed ${
+      className={`animate-mask-reveal flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-sm leading-relaxed ${
         isError
           ? "border-rose-500/35 bg-rose-50 text-rose-800 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-200"
           : "border-emerald-500/35 bg-emerald-50 text-emerald-800 dark:border-emerald-500/35 dark:bg-emerald-500/10 dark:text-emerald-200"

@@ -645,9 +645,13 @@ export function DashboardClient({
           <h1 className="text-2xl font-semibold tracking-tight text-zinc-950 dark:text-white">
             Power Control
           </h1>
-          <p className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">
+          <p className="mt-0.5 text-sm text-zinc-600 dark:text-zinc-400">
             Select any row to inspect inline, or use quick controls directly.
-            {latestStatusTimestamp ? ` · Last updated ${latestStatusTimestamp}` : ""}
+            {latestStatusTimestamp ? (
+              <span suppressHydrationWarning>
+                {" "}· Last updated {latestStatusTimestamp}
+              </span>
+            ) : null}
           </p>
         </div>
 

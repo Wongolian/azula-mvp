@@ -28,7 +28,7 @@ import {
   TextInput,
 } from "./ui/FormFields";
 import { TabPanel, UnderlineTabs } from "./ui/Tabs";
-import { Badge, Button, Modal, ModalHeader } from "./ui/primitives";
+import { Badge, Button, Modal, ModalBody, ModalFooter, ModalHeader } from "./ui/primitives";
 
 export interface EditPduTarget {
   id: string;
@@ -300,7 +300,7 @@ export function EditPduModal({
         ]}
       />
 
-      <div className="flex flex-col gap-5 overflow-y-auto p-6">
+      <ModalBody className="flex flex-col gap-5">
         {statusMsg && (
           <FormAlert
             message={statusMsg.text}
@@ -310,7 +310,7 @@ export function EditPduModal({
 
         {activeTab === "general" && (
           <TabPanel idPrefix="edit-pdu" tabKey="general" className="flex flex-col gap-5">
-            <form onSubmit={handleSaveGeneral} className="flex flex-col gap-4">
+            <form id="edit-pdu-general-form" onSubmit={handleSaveGeneral} className="flex flex-col gap-4">
               <FormSection title="Hardware &amp; Network">
                 <div className="grid gap-3 sm:grid-cols-2">
                   <FormField id="edit-pdu-name" label="PDU Name" required>
@@ -436,13 +436,6 @@ export function EditPduModal({
                   </Button>
                 </div>
               </FormField>
-
-              <div className="flex justify-end border-t border-zinc-200 pt-4 dark:border-zinc-800">
-                <Button type="submit" disabled={savingGeneral}>
-                  <Check className="h-3.5 w-3.5" />
-                  {savingGeneral ? "Saving..." : "Save General Details"}
-                </Button>
-              </div>
             </form>
           </TabPanel>
         )}
@@ -533,7 +526,7 @@ export function EditPduModal({
 
         {activeTab === "snmp" && (
           <TabPanel idPrefix="edit-pdu" tabKey="snmp">
-            <form onSubmit={handleSaveSnmp} className="flex flex-col gap-4">
+            <form id="edit-pdu-snmp-form" onSubmit={handleSaveSnmp} className="flex flex-col gap-4">
             <div className="flex items-start gap-2.5 rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-xs text-zinc-700 dark:border-zinc-800 dark:bg-zinc-950/80 dark:text-zinc-300">
               <Lock className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
               <span>
@@ -556,25 +549,52 @@ export function EditPduModal({
                 variant={testOutcome.ok ? "success" : "error"}
               />
             )}
-
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-              <Button
-                variant="outline"
-                disabled={testingSnmp}
-                onClick={handleTestSavedSnmp}
-              >
-                <Activity className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                {testingSnmp ? "Testing..." : "Test Saved SNMP"}
-              </Button>
-              <Button type="submit" disabled={savingSnmp}>
-                <Check className="h-3.5 w-3.5" />
-                {savingSnmp ? "Updating..." : "Update SNMP Credentials"}
-              </Button>
-            </div>
           </form>
           </TabPanel>
         )}
-      </div>
+      </ModalBody>
+
+      {activeTab === "general" && (
+        <ModalFooter>
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" form="edit-pdu-general-form" disabled={savingGeneral}>
+            <Check className="h-3.5 w-3.5" />
+            {savingGeneral ? "Saving..." : "Save General Details"}
+          </Button>
+        </ModalFooter>
+      )}
+
+      {activeTab === "access" && (
+        <ModalFooter>
+          <Button variant="outline" onClick={onClose}>
+            Done
+          </Button>
+        </ModalFooter>
+      )}
+
+      {activeTab === "snmp" && (
+        <ModalFooter className="justify-between">
+          <Button
+            variant="outline"
+            disabled={testingSnmp}
+            onClick={handleTestSavedSnmp}
+          >
+            <Activity className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+            {testingSnmp ? "Testing..." : "Test Saved SNMP"}
+          </Button>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" form="edit-pdu-snmp-form" disabled={savingSnmp}>
+              <Check className="h-3.5 w-3.5" />
+              {savingSnmp ? "Updating..." : "Update SNMP Credentials"}
+            </Button>
+          </div>
+        </ModalFooter>
+      )}
     </Modal>
   );
 }

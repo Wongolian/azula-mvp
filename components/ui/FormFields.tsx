@@ -27,7 +27,7 @@ export function FormField({
       <div className="flex items-center justify-between gap-2">
         <label
           htmlFor={id}
-          className="text-xs font-medium text-zinc-700 dark:text-zinc-300"
+          className="text-sm font-medium text-zinc-800 dark:text-zinc-200"
         >
           {label}
           {required && <span className="ml-0.5 text-rose-500">*</span>}
@@ -39,14 +39,14 @@ export function FormField({
         <p
           id={`${id}-error`}
           role="alert"
-          className="text-[11px] font-medium text-rose-600 dark:text-rose-400"
+          className="text-xs font-medium text-rose-600 dark:text-rose-400"
         >
           {error}
         </p>
       ) : hint ? (
         <p
           id={`${id}-hint`}
-          className="text-[11px] text-zinc-500 dark:text-zinc-400"
+          className="text-xs text-zinc-500 dark:text-zinc-400"
         >
           {hint}
         </p>
@@ -72,11 +72,11 @@ export function FormSection({
     <section className="flex flex-col gap-4 rounded-xl border border-zinc-200/70 bg-zinc-50/50 p-4 dark:border-zinc-800/70 dark:bg-zinc-950/40">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-col gap-0.5">
-          <h3 className="text-[13px] font-semibold text-zinc-950 dark:text-zinc-100">
+          <h3 className="text-sm font-semibold text-zinc-950 dark:text-zinc-100">
             {title}
           </h3>
           {description && (
-            <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
               {description}
             </p>
           )}
@@ -95,7 +95,7 @@ interface TextInputProps extends React.InputHTMLAttributes<HTMLInputElement> {
 }
 
 const INPUT_BASE =
-  "w-full rounded-lg border bg-white py-2 text-[13px] text-zinc-950 placeholder-zinc-400 shadow-2xs transition-colors focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-zinc-950/80 dark:text-white dark:placeholder-zinc-500";
+  "h-10 w-full rounded-lg border bg-white text-sm text-zinc-950 placeholder-zinc-400 shadow-2xs transition-colors focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-zinc-950/80 dark:text-white dark:placeholder-zinc-500";
 
 const INPUT_VALID =
   "border-zinc-200 hover:border-zinc-300 focus:border-blue-500 focus:ring-blue-500/20 dark:border-zinc-700/90 dark:hover:border-zinc-600 dark:focus:border-blue-500";

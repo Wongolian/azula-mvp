@@ -17,6 +17,10 @@ import {
   syncBulkSelectionMap,
 } from "../components/dashboard/types";
 import {
+  sanitizeAuditDetails,
+  sanitizeAuditErrorMessage,
+} from "../lib/audit";
+import {
   computeOutletDistribution,
   findOutletPageIndex,
   formatAuditActionLabel,
@@ -24,6 +28,8 @@ import {
   getOutletStatusMeta,
   getPduOnlineMeta,
   isNestedInteractiveEvent,
+  isSystemAuditAction,
+  SYSTEM_AUDIT_ACTIONS,
 } from "../lib/ui-helpers";
 import {
   parseDateQueryParam,
@@ -589,4 +595,46 @@ test("ui-helpers: semantic status and audit presentation helpers", () => {
   assert.equal(getAuditOutcomeMeta(true, null).variant, "emerald");
   assert.equal(formatAuditActionLabel("OUTLET_OFF"), "Outlet Power Off");
   assert.equal(formatAuditActionLabel("ADMIN_CSV_EXPORT"), "CSV Export Downloaded");
+});
+
+test("audit: sanitizeAuditDetails and sanitizeAuditErrorMessage strip secrets and connection strings", () => {
+  const sanitized = sanitizeAuditDetails({
+    mode: "mock",
+    outletNumber: 7,
+    warning: "Slow response",
+    authPassword: "super-secret-password",
+    privPassword: "priv-secret-password",
+    community: "private-community",
+    nested: {
+      authCiphertext: "nonce:tag:cipher",
+      token: "Bearer abc.def.ghi",
+      safeField: "keep-me",
+    },
+    inlineConn: "Failed connecting to postgresql://admin:pw@db.example.com:5432/azula",
+  });
+
+  assert.ok(sanitized);
+  assert.equal(sanitized.mode, "mock");
+  assert.equal(sanitized.outletNumber, 7);
+  assert.equal(sanitized.warning, "Slow response");
+  assert.equal("authPassword" in sanitized, false);
+  assert.equal("privPassword" in sanitized, false);
+  assert.equal("community" in sanitized, false);
+  assert.deepEqual(sanitized.nested, { safeField: "keep-me" });
+  assert.equal(sanitized.inlineConn, "Failed connecting to [REDACTED]");
+
+  const scrubbedErr = sanitizeAuditErrorMessage(
+    "Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.payload.sig failed for postgresql://u:p@host/db"
+  );
+  assert.equal(scrubbedErr, "Authorization: Bearer [REDACTED] failed for [REDACTED]");
+});
+
+test("audit: isSystemAuditAction validates only canonical system actions", () => {
+  assert.ok(SYSTEM_AUDIT_ACTIONS.length >= 15);
+  for (const act of SYSTEM_AUDIT_ACTIONS) {
+    assert.equal(isSystemAuditAction(act), true);
+  }
+  assert.equal(isSystemAuditAction("ARBITRARY_ACTION"), false);
+  assert.equal(isSystemAuditAction("OUTLET_"), false);
+  assert.equal(isSystemAuditAction(""), false);
 });
