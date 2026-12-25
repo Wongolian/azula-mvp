@@ -38,6 +38,7 @@ export interface SnmpActionResult {
   action: string;
   resultingStatus?: OutletStatusResult;
   simulatedDelayMs?: number;
+  warning?: string;
 }
 
 export interface SnmpProbeResult {
@@ -66,6 +67,7 @@ export interface SnmpPollResult {
   latencyMs: number;
   probe: SnmpProbeResult;
   outlets: PolledOutletState[];
+  warning?: string;
 }
 
 export interface SnmpWalkEntry {
@@ -105,7 +107,11 @@ export interface SnmpService {
     credential: SnmpCredential,
     forceLive?: boolean
   ): Promise<SnmpProbeResult>;
-  pollPduOutlets(pdu: Pdu, credential: SnmpCredential): Promise<SnmpPollResult>;
+  pollPduOutlets(
+    pdu: Pdu,
+    credential: SnmpCredential,
+    existingOutlets?: Array<{ outletNumber: number; status: string; label?: string }>
+  ): Promise<SnmpPollResult>;
   discoverPdu(
     targetHost: string,
     credential: SnmpCredential,
@@ -121,8 +127,55 @@ export const MIB2_OIDS = {
   sysLocation: "1.3.6.1.2.1.1.6.0",
 } as const;
 
+export function isVercelRuntime(): boolean {
+  return Boolean(process.env.VERCEL || process.env.VERCEL_ENV);
+}
+
+/**
+ * Resolves the effective SNMP execution mode.
+ * Vercel deployments are strictly forced into "mock" mode regardless of SNMP_MODE
+ * so no live UDP/161 traffic can ever be initiated from the hosted demo.
+ * Missing or unrecognized SNMP_MODE values also fail safely into "mock".
+ */
 export function getSnmpMode(): SnmpMode {
-  return process.env.SNMP_MODE === "live" ? "live" : "mock";
+  if (isVercelRuntime()) {
+    return "mock";
+  }
+  return process.env.SNMP_MODE?.trim().toLowerCase() === "live"
+    ? "live"
+    : "mock";
+}
+
+export function assertLiveSnmpAllowed(): void {
+  if (isVercelRuntime()) {
+    throw new Error(
+      "Live SNMP transport is disabled in the Vercel demo environment."
+    );
+  }
+  if (getSnmpMode() !== "live") {
+    throw new Error(
+      "Live SNMP transport is disabled while SNMP_MODE is not set to live."
+    );
+  }
+}
+
+export function sanitizeSnmpText(
+  value: string | null | undefined,
+  maxLen = 120
+): string | null {
+  if (value === undefined || value === null) return null;
+  const cleaned = value.replace(/[\x00-\x1F\x7F]/g, " ").replace(/\s+/g, " ").trim();
+  if (!cleaned) return null;
+  return cleaned.slice(0, maxLen);
+}
+
+/**
+ * Returns true if the PDU has a "Test" tag (case-insensitive), enabling
+ * realistic interactive demo responses (success, warning, and fault states)
+ * even when deployed on Vercel without private VLAN reachability.
+ */
+export function isTestSimulatedPdu(pdu: Pick<Pdu, "tags">): boolean {
+  return (pdu.tags ?? []).some((t) => t.trim().toLowerCase() === "test");
 }
 
 function resolveTargetHost(pdu: Pdu): string {
@@ -169,7 +222,42 @@ export function normalizeSnmpError(err: unknown): Error {
       "OpenSSL 3 rejected legacy cipher (likely SNMPv3 DES). Start Node with --openssl-legacy-provider (already configured in npm run dev / start / snmp:test) or switch the PDU to AES."
     );
   }
-  return err instanceof Error ? err : new Error(msg);
+  if (msg.includes("RequestTimedOutError") || /timed\s*out/i.test(msg)) {
+    return new Error(
+      "PDU did not respond in time. Verify the device is powered on, reachable on UDP/161, and has matching SNMP credentials."
+    );
+  }
+  if (
+    /(UnsupportedSecurityLevel|WrongDigest|UnknownUserName|DecryptionError|NotInTimeWindow|authentication|bad password)/i.test(
+      msg
+    )
+  ) {
+    return new Error(
+      "SNMP authentication failed. Verify the SNMP username, security level, and auth/privacy passwords."
+    );
+  }
+  if (
+    /(ENOTFOUND|EHOSTUNREACH|ENETUNREACH|ECONNREFUSED|getaddrinfo)/i.test(msg)
+  ) {
+    return new Error(
+      "Unable to reach the PDU host on the network. Verify the hostname/IP address and firewall rules."
+    );
+  }
+  if (
+    /(AuthorizationError|NoAccess|NotWritable|NoCreation|read-only|not writable)/i.test(
+      msg
+    )
+  ) {
+    return new Error(
+      "PDU rejected the command. Verify the SNMP account has read/write permissions on this unit."
+    );
+  }
+
+  const sanitized = msg
+    .replace(/\b1\.3\.6\.1(?:\.\d+)+\b/g, "device parameter")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+  return new Error(sanitized || "SNMP communication failed.");
 }
 
 export function buildProbeOids(vendorOidProfile: string): string[] {
@@ -225,10 +313,10 @@ export function buildPduRebootCommand(vendorOidProfile: string): {
 }
 
 export function varbindToString(value: number | string | Buffer): string {
-  if (Buffer.isBuffer(value)) {
-    return value.toString("utf8").replace(/\0+$/, "").trim();
-  }
-  return String(value).trim();
+  const raw = Buffer.isBuffer(value)
+    ? value.toString("utf8").replace(/\0+$/, "")
+    : String(value);
+  return sanitizeSnmpText(raw, 256) ?? "";
 }
 
 export function varbindToNumber(value: number | string | Buffer): number | null {
@@ -313,6 +401,7 @@ function openLiveSession(
   targetHost: string,
   auth: LiveSnmpAuthConfig
 ) {
+  assertLiveSnmpAllowed();
   if (auth.snmpVersion === "v2c") {
     return snmp.createSession(targetHost, auth.community, {
       port: 161,
@@ -374,6 +463,7 @@ export async function executeLiveSnmpGet(
   auth: LiveSnmpAuthConfig,
   oids: string[]
 ): Promise<SnmpValueMap> {
+  assertLiveSnmpAllowed();
   const snmp = await import("net-snmp");
   const session = openLiveSession(snmp, targetHost, auth);
   const results: SnmpValueMap = new Map();
@@ -398,7 +488,7 @@ export async function executeLiveSnmpGet(
       const errors: string[] = [];
       for (const vb of varbinds) {
         if (snmp.isVarbindError(vb)) {
-          errors.push(`${vb.oid}: ${snmp.varbindError(vb)}`);
+          errors.push(String(snmp.varbindError(vb)));
         } else {
           results.set(vb.oid, vb.value);
           batchSuccess++;
@@ -406,7 +496,9 @@ export async function executeLiveSnmpGet(
       }
 
       if (batchSuccess === 0 && errors.length > 0) {
-        throw new Error(`SNMP GET failed: ${errors.join("; ")}`);
+        throw new Error(
+          `The PDU rejected the status read request (${errors[0]}). Verify the selected model profile and SNMP permissions.`
+        );
       }
     }
     return results;
@@ -423,6 +515,7 @@ async function executeLiveSnmpSet(
   oid: string,
   integerValue: number
 ): Promise<void> {
+  assertLiveSnmpAllowed();
   const snmp = await import("net-snmp");
   const session = openLiveSession(snmp, targetHost, auth);
 
@@ -443,7 +536,11 @@ async function executeLiveSnmpSet(
           }
           for (const vb of varbinds ?? []) {
             if (snmp.isVarbindError(vb)) {
-              reject(new Error(`SNMP SET error on ${vb.oid}: ${snmp.varbindError(vb)}`));
+              reject(
+                new Error(
+                  `The PDU rejected the power command (${snmp.varbindError(vb)}). Check SNMP write permissions.`
+                )
+              );
               return;
             }
           }
@@ -464,6 +561,7 @@ export async function executeLiveSnmpSubtree(
   rootOid: string,
   maxVarbinds = 200
 ): Promise<Array<{ oid: string; value: number | string | Buffer }>> {
+  assertLiveSnmpAllowed();
   const snmp = await import("net-snmp");
   const session = openLiveSession(snmp, targetHost, auth);
   const collected: Array<{ oid: string; value: number | string | Buffer }> = [];
@@ -613,6 +711,7 @@ export async function runLiveSnmpProbe(
   vendorOidProfile: string,
   auth: LiveSnmpAuthConfig
 ): Promise<SnmpProbeResult> {
+  assertLiveSnmpAllowed();
   const started = Date.now();
   const oids = buildProbeOids(vendorOidProfile);
   const values = await executeLiveSnmpGet(targetHost, auth, oids);
@@ -625,6 +724,7 @@ export async function runLiveSnmpPoll(
   outletCount: number,
   auth: LiveSnmpAuthConfig
 ): Promise<SnmpPollResult> {
+  assertLiveSnmpAllowed();
   const started = Date.now();
   const probe = await runLiveSnmpProbe(targetHost, vendorOidProfile, auth);
   const oids = buildPollOids(vendorOidProfile, outletCount);
@@ -646,6 +746,7 @@ export async function runLiveSnmpOutletAction(
   action: OutletPowerAction,
   auth: LiveSnmpAuthConfig
 ): Promise<SnmpActionResult> {
+  assertLiveSnmpAllowed();
   const cmd = buildOutletSetCommand(vendorOidProfile, outletNumber, action);
   await executeLiveSnmpSet(targetHost, auth, cmd.oid, cmd.value);
   return {
@@ -657,11 +758,100 @@ export async function runLiveSnmpOutletAction(
   };
 }
 
+/**
+ * Mode-aware SNMP probe helper for admin test & onboarding verification.
+ * Returns a realistic simulated probe when in mock mode or on Vercel.
+ */
+export async function runSnmpProbe(
+  targetHost: string,
+  vendorOidProfile: string,
+  auth: LiveSnmpAuthConfig,
+  expectedModel?: string | null
+): Promise<SnmpProbeResult> {
+  if (getSnmpMode() === "mock") {
+    await new Promise((r) => setTimeout(r, 75));
+    return {
+      mode: "mock",
+      targetHost,
+      vendorOidProfile,
+      latencyMs: 75,
+      sysDescr: `Simulated ${vendorOidProfile.toUpperCase()} Switched Rack PDU (Mock Mode)`,
+      sysObjectId: getVendorProfile(vendorOidProfile).enterpriseOidPrefix,
+      sysName: targetHost,
+      sysLocation: "Simulated Lab Rack",
+      model: expectedModel ?? (vendorOidProfile === "apc" ? "AP7900B" : `${vendorOidProfile.toUpperCase()} PDU`),
+      serial: "MOCK-SN-0001",
+      outletCount: null,
+    };
+  }
+  return runLiveSnmpProbe(targetHost, vendorOidProfile, auth);
+}
+
+/**
+ * Mode-aware SNMP discovery helper for admin MIB walk & onboarding.
+ * Returns a safe simulated walk when in mock mode or on Vercel.
+ */
+export async function runSnmpDiscover(
+  targetHost: string,
+  auth: LiveSnmpAuthConfig,
+  walkRootOid?: string | null
+): Promise<SnmpDiscoverResult> {
+  if (getSnmpMode() === "mock") {
+    await new Promise((r) => setTimeout(r, 110));
+    const profile = getVendorProfile("apc");
+    const effectiveWalkRoot = walkRootOid?.trim() || profile.enterpriseOidPrefix;
+    return {
+      mode: "mock",
+      targetHost,
+      latencyMs: 110,
+      sysDescr: "Simulated APC Switched Rack PDU (Mock Mode — no physical device contacted)",
+      sysObjectId: profile.enterpriseOidPrefix,
+      sysName: targetHost,
+      sysLocation: "Simulated Demo Rack",
+      enterpriseRootOid: profile.enterpriseOidPrefix,
+      suggestedProfile: "apc",
+      model: "AP7900B",
+      serial: "MOCK-SN-0001",
+      outletCount: 8,
+      walkRootOid: effectiveWalkRoot,
+      walkEntries: [
+        { oid: MIB2_OIDS.sysDescr, type: "string", value: "Simulated APC Switched Rack PDU (Mock Mode)" },
+        { oid: MIB2_OIDS.sysName, type: "string", value: targetHost },
+        { oid: profile.modelOid ?? `${profile.enterpriseOidPrefix}.1`, type: "string", value: "AP7900B" },
+        { oid: profile.outletCountOid ?? `${profile.enterpriseOidPrefix}.2`, type: "number", value: 8 },
+      ],
+    };
+  }
+  return runLiveSnmpDiscover(targetHost, auth, walkRootOid);
+}
+
 export const snmpService: SnmpService = {
   async setOutletPower(pdu, credential, outletNumber, action) {
     const mode = getSnmpMode();
     const targetHost = resolveTargetHost(pdu);
     const cmd = buildOutletSetCommand(pdu.vendorOidProfile, outletNumber, action);
+
+    if (isTestSimulatedPdu(pdu)) {
+      await new Promise((r) => setTimeout(r, 320));
+      if (outletNumber === 8 || outletNumber === 24) {
+        throw new Error(
+          "PDU rejected the power command (outlet is hardware-locked or unresponsive on the unit)."
+        );
+      }
+      const warning =
+        outletNumber === 7 || outletNumber === 23
+          ? "Outlet responded slowly (1,420ms) — check management VLAN latency."
+          : undefined;
+      return {
+        mode: "mock",
+        targetHost,
+        oid: cmd.oid,
+        action: `OUTLET_${action}`,
+        resultingStatus: cmd.resultingStatus,
+        simulatedDelayMs: 320,
+        warning,
+      };
+    }
 
     if (mode === "mock") {
       await new Promise((r) => setTimeout(r, 80));
@@ -689,6 +879,19 @@ export const snmpService: SnmpService = {
     const targetHost = resolveTargetHost(pdu);
     const cmd = buildPduRebootCommand(pdu.vendorOidProfile);
 
+    if (isTestSimulatedPdu(pdu)) {
+      await new Promise((r) => setTimeout(r, 420));
+      return {
+        mode: "mock",
+        targetHost,
+        oid: cmd.oid,
+        action: "PDU_REBOOT",
+        simulatedDelayMs: 420,
+        warning:
+          "PDU reboot acknowledged — outlets will cycle over the next 15 seconds.",
+      };
+    }
+
     if (mode === "mock") {
       await new Promise((r) => setTimeout(r, 120));
       return {
@@ -715,7 +918,9 @@ export const snmpService: SnmpService = {
   },
 
   async probePdu(targetHost, vendorOidProfile, credential, forceLive = false) {
-    const mode = forceLive ? "live" : getSnmpMode();
+    const mode = forceLive && !isVercelRuntime() && getSnmpMode() === "live"
+      ? "live"
+      : getSnmpMode();
     if (mode === "mock") {
       await new Promise((r) => setTimeout(r, 60));
       return {
@@ -723,10 +928,10 @@ export const snmpService: SnmpService = {
         targetHost,
         vendorOidProfile,
         latencyMs: 60,
-        sysDescr: `Mock ${vendorOidProfile.toUpperCase()} Switched Rack PDU`,
+        sysDescr: `Simulated ${vendorOidProfile.toUpperCase()} Switched Rack PDU (Mock Mode)`,
         sysObjectId: null,
         sysName: targetHost,
-        sysLocation: "Mock Lab Rack",
+        sysLocation: "Simulated Lab Rack",
         model:
           vendorOidProfile === "apc"
             ? "AP7900B (Mock)"
@@ -743,24 +948,83 @@ export const snmpService: SnmpService = {
     );
   },
 
-  async pollPduOutlets(pdu, credential) {
+  async pollPduOutlets(pdu, credential, existingOutlets = []) {
     const mode = getSnmpMode();
     const targetHost = resolveTargetHost(pdu);
+    const existingByNum = new Map(
+      existingOutlets.map((o) => [o.outletNumber, o])
+    );
+
+    if (isTestSimulatedPdu(pdu)) {
+      await new Promise((r) => setTimeout(r, 380));
+      const probe: SnmpProbeResult = {
+        mode: "mock",
+        targetHost,
+        vendorOidProfile: pdu.vendorOidProfile,
+        latencyMs: 380,
+        sysDescr: `${pdu.model ?? "PDU"} Demo Simulation`,
+        sysObjectId: null,
+        sysName: pdu.fqdn ?? pdu.name,
+        sysLocation: pdu.location,
+        model: pdu.model,
+        serial: "DEMO-TEST-UNIT",
+        outletCount: pdu.outletCount,
+      };
+      const simulatedOutlets: PolledOutletState[] = Array.from(
+        { length: pdu.outletCount },
+        (_, idx) => {
+          const n = idx + 1;
+          const prevStatus = existingByNum.get(n)?.status;
+          const status: OutletStatusResult =
+            prevStatus === "ON" || prevStatus === "OFF"
+              ? prevStatus
+              : n % 3 === 0
+                ? "OFF"
+                : "ON";
+          return {
+            outletNumber: n,
+            status,
+          };
+        }
+      );
+      return {
+        mode: "mock",
+        targetHost,
+        latencyMs: 380,
+        probe,
+        outlets: simulatedOutlets,
+        warning:
+          "High SNMP latency detected on 1 outlet during poll — verify management VLAN.",
+      };
+    }
 
     if (mode === "mock") {
       await new Promise((r) => setTimeout(r, 70));
-      const probe = await this.probePdu(
+      const probe: SnmpProbeResult = {
+        mode: "mock",
         targetHost,
-        pdu.vendorOidProfile,
-        credential,
-        false
-      );
+        vendorOidProfile: pdu.vendorOidProfile,
+        latencyMs: 70,
+        sysDescr: `${pdu.model ?? pdu.vendorOidProfile.toUpperCase()} Switched Rack PDU (Mock Mode)`,
+        sysObjectId: null,
+        sysName: pdu.fqdn ?? pdu.name,
+        sysLocation: pdu.location,
+        model: pdu.model,
+        serial: "MOCK-SN-0001",
+        outletCount: pdu.outletCount,
+      };
       const mockOutlets: PolledOutletState[] = Array.from(
         { length: pdu.outletCount },
-        (_, idx) => ({
-          outletNumber: idx + 1,
-          status: "ON",
-        })
+        (_, idx) => {
+          const n = idx + 1;
+          const prevStatus = existingByNum.get(n)?.status;
+          const status: OutletStatusResult =
+            prevStatus === "ON" || prevStatus === "OFF" ? prevStatus : "ON";
+          return {
+            outletNumber: n,
+            status,
+          };
+        }
       );
       return {
         mode: "mock",
@@ -780,7 +1044,7 @@ export const snmpService: SnmpService = {
   },
 
   async discoverPdu(targetHost, credential, walkRootOid) {
-    return runLiveSnmpDiscover(
+    return runSnmpDiscover(
       targetHost,
       authFromCredential(credential),
       walkRootOid

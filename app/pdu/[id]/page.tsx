@@ -20,6 +20,7 @@ export default async function PduDetailPage(context: {
     const data = await getPduWithAccessibleOutlets(session, id);
     return (
       <PduDetailClient
+        key={session.userId}
         initialPdu={data.pdu}
         effectivePduRole={data.effectivePduRole}
         initialOutlets={data.outlets}

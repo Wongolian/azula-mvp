@@ -3,34 +3,84 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system,
+  --font-sans: var(--font-dm-sans), ui-sans-serif, system-ui, -apple-system,
     BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo,
-    Monaco, Consolas, monospace;
+  --font-mono: var(--font-dm-sans), ui-sans-serif, system-ui, -apple-system,
+    BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.font-mono {
+  font-variant-numeric: tabular-nums;
+}
+
+@theme {
+  /* Brand Blues: Sky Blue (#AACCFF), Heritage Blue (#255AF6), Dark Blue (#131357), Deep Blue (#00071F) */
+  --color-blue-50: #f0f6ff;
+  --color-blue-100: #dcebff;
+  --color-blue-200: #aaccff;
+  --color-blue-300: #7cb0ff;
+  --color-blue-400: #4d85fb;
+  --color-blue-500: #255af6;
+  --color-blue-600: #255af6;
+  --color-blue-700: #1b46cb;
+  --color-blue-800: #131357;
+  --color-blue-900: #0d1246;
+  --color-blue-950: #00071f;
+
+  /* Clean understated neutrals (light mode defaults) */
+  --color-zinc-50: #f8f9fb;
+  --color-zinc-100: #eef0f4;
+  --color-zinc-200: #dfe3ea;
+  --color-zinc-300: #c7cdd8;
+  --color-zinc-400: #717886;
+  --color-zinc-500: #525866;
+  --color-zinc-600: #3b404c;
+  --color-zinc-700: #2a2e37;
+  --color-zinc-800: #1c1f26;
+  --color-zinc-900: #111318;
+  --color-zinc-950: #090a0f;
 }
 
 :root {
   color-scheme: light;
-  --background: #f6f6f4;
-  --foreground: #111113;
+  --background: #f6f7f9;
+  --foreground: #00071f;
   --surface: #ffffff;
-  --surface-elevated: #fafaf8;
-  --surface-muted: #f0f0ec;
-  --border-subtle: #e4e4e0;
-  --accent: #2563eb;
+  --surface-elevated: #fafbfc;
+  --surface-muted: #eef0f4;
+  --border-subtle: #dfe3ea;
+  --accent: #255af6;
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .dark {
   color-scheme: dark;
-  --background: #09090b;
-  --foreground: #f4f4f5;
-  --surface: #111114;
-  --surface-elevated: #16161a;
-  --surface-muted: #18181b;
-  --border-subtle: #232329;
-  --accent: #3b82f6;
+  --background: #00071f;
+  --foreground: #f4f5f7;
+  --surface: #111318;
+  --surface-elevated: #171920;
+  --surface-muted: #1c1f26;
+  --border-subtle: #272b35;
+  --accent: #255af6;
+
+  /* Restrained brand blues + crisp neutral graphite/charcoal scale */
+  --color-blue-300: #c2daff;
+  --color-blue-400: #93bfff;
+  --color-blue-500: #3b71ff;
+  --color-blue-600: #255af6;
+  --color-blue-700: #1d4bd8;
+
+  --color-zinc-100: #f4f5f7;
+  --color-zinc-200: #e2e5eb;
+  --color-zinc-300: #c8ccd6;
+  --color-zinc-400: #a3a8b5;
+  --color-zinc-500: #8e94a3;
+  --color-zinc-600: #767c8b;
+  --color-zinc-700: #323642;
+  --color-zinc-800: #232630;
+  --color-zinc-900: #111318;
+  --color-zinc-950: #0a0c12;
 }
 
 body {
@@ -193,13 +243,29 @@ body {
   overflow: hidden;
 }
 
+@keyframes toast-shrink {
+  from {
+    width: 100%;
+  }
+  to {
+    width: 0%;
+  }
+}
+
+.animate-toast-shrink {
+  animation-name: toast-shrink;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-rubber-in,
   .animate-modal-in,
   .animate-mask-reveal,
   .animate-blur-icon,
   .animate-pulse-confirm-rose,
-  .animate-pulse-confirm-amber {
+  .animate-pulse-confirm-amber,
+  .animate-toast-shrink {
     animation: none !important;
   }
   .rubber-press,

@@ -1,8 +1,12 @@
-import { and, desc, eq, gte, ilike, lte, or } from "drizzle-orm";
+import { and, desc, eq, ilike, gte, lte, or } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { auditLogs, db, outlets, pdus } from "@/db";
 import { handleApiError, requireAdmin } from "@/lib/authz";
-import { escapeLikePattern } from "@/lib/security";
+import {
+  escapeLikePattern,
+  parseDateQueryParam,
+  parseIntQueryParam,
+} from "@/lib/security";
 import { getSession } from "@/lib/session";
 
 export const runtime = "nodejs";
@@ -15,12 +19,9 @@ export async function GET(req: NextRequest) {
     const sp = req.nextUrl.searchParams;
     const actor = sp.get("actor")?.trim();
     const action = sp.get("action")?.trim();
-    const from = sp.get("from")?.trim();
-    const to = sp.get("to")?.trim();
-    const limitParam = Number(sp.get("limit") ?? "100");
-    const limit = Number.isFinite(limitParam)
-      ? Math.min(Math.max(limitParam, 1), 250)
-      : 100;
+    const fromDate = parseDateQueryParam(sp.get("from"), "from", false);
+    const toDate = parseDateQueryParam(sp.get("to"), "to", true);
+    const limit = parseIntQueryParam(sp.get("limit"), 100, 1, 250, "limit");
 
     const conditions = [];
 
@@ -39,21 +40,12 @@ export async function GET(req: NextRequest) {
       conditions.push(ilike(auditLogs.action, `%${safeAction}%`));
     }
 
-    if (from) {
-      const fromDate = new Date(from);
-      if (!Number.isNaN(fromDate.getTime())) {
-        conditions.push(gte(auditLogs.createdAt, fromDate));
-      }
+    if (fromDate) {
+      conditions.push(gte(auditLogs.createdAt, fromDate));
     }
 
-    if (to) {
-      const toDate = new Date(to);
-      if (!Number.isNaN(toDate.getTime())) {
-        if (/^\d{4}-\d{2}-\d{2}$/.test(to)) {
-          toDate.setUTCHours(23, 59, 59, 999);
-        }
-        conditions.push(lte(auditLogs.createdAt, toDate));
-      }
+    if (toDate) {
+      conditions.push(lte(auditLogs.createdAt, toDate));
     }
 
     const rows = await db

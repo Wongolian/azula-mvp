@@ -14,6 +14,7 @@ import {
   enforceRateLimit,
   escapeLikePattern,
 } from "../lib/security";
+import { isTestSimulatedPdu, snmpService } from "../lib/snmp";
 import { updatePduSchema } from "../lib/validation";
 
 test("security: escapeLikePattern escapes %, _, and \\ and clamps length", () => {
@@ -107,4 +108,58 @@ test("validation: optionalIpSchema validates IPv4 and IPv6 strictly using node:n
   assert.equal(updatePduSchema.safeParse({ ip: "2001:db8::1" }).success, true);
   assert.equal(updatePduSchema.safeParse({ ip: "foo:bar" }).success, false);
   assert.equal(updatePduSchema.safeParse({ ip: "999.1.1.1" }).success, false);
+});
+
+test("snmp: isTestSimulatedPdu detects Test tag case-insensitively", () => {
+  assert.equal(isTestSimulatedPdu({ tags: ["Test", "demo"] }), true);
+  assert.equal(isTestSimulatedPdu({ tags: ["test"] }), true);
+  assert.equal(isTestSimulatedPdu({ tags: ["prod", "ea-vancouver"] }), false);
+  assert.equal(isTestSimulatedPdu({ tags: [] }), false);
+});
+
+test("snmp: Test-tagged PDU simulates success, warning (#7), and error (#8)", async () => {
+  const testPdu = {
+    id: "11111111-1111-1111-1111-111111111111",
+    name: "EAV-TEST-APC-01",
+    fqdn: "EAV-TEST-APC-01",
+    ip: "10.99.1.11",
+    macAddress: "02:de:00:00:01:01",
+    location: "Demo",
+    outletCount: 8,
+    vendorOidProfile: "apc",
+    model: "AP7900B",
+    tags: ["Test"],
+    credentialId: "22222222-2222-2222-2222-222222222222",
+    isOnline: true,
+    lastPolledAt: null,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+  const cred = {
+    id: "22222222-2222-2222-2222-222222222222",
+    profileName: "test-demo",
+    snmpVersion: "v3",
+    communityCiphertext: null,
+    username: "demo",
+    securityLevel: "noAuthNoPriv",
+    authProtocol: null,
+    authCiphertext: null,
+    privProtocol: null,
+    privCiphertext: null,
+    keyVersion: 1,
+    createdAt: new Date(),
+  };
+
+  const okRes = await snmpService.setOutletPower(testPdu, cred, 1, "ON");
+  assert.equal(okRes.resultingStatus, "ON");
+  assert.equal(okRes.warning, undefined);
+
+  const warnRes = await snmpService.setOutletPower(testPdu, cred, 7, "OFF");
+  assert.equal(warnRes.resultingStatus, "OFF");
+  assert.ok(warnRes.warning && warnRes.warning.length > 0);
+
+  await assert.rejects(
+    () => snmpService.setOutletPower(testPdu, cred, 8, "OFF"),
+    /hardware-locked|rejected/i
+  );
 });

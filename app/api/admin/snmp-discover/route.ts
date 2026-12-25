@@ -8,11 +8,12 @@ import {
   assertSafeSnmpTarget,
   assertSameOrigin,
   enforceRateLimit,
+  parseJsonBody,
 } from "@/lib/security";
 import { getSession } from "@/lib/session";
 import {
   authFromCredential,
-  runLiveSnmpDiscover,
+  runSnmpDiscover,
   type LiveSnmpAuthConfig,
 } from "@/lib/snmp";
 import {
@@ -69,7 +70,7 @@ export async function POST(req: NextRequest) {
     assertSameOrigin(req);
     const session = requireAdmin(await getSession());
     enforceRateLimit(`snmp-discover:${session.userId}`, 10, 60_000);
-    const json = await req.json().catch(() => null);
+    const json = await parseJsonBody(req);
     const parsed = discoverSchema.safeParse(json);
 
     if (!parsed.success) {
@@ -115,7 +116,7 @@ export async function POST(req: NextRequest) {
     assertSafeSnmpTarget(targetHost);
 
     try {
-      const discovery = await runLiveSnmpDiscover(targetHost, auth, walkRootOid);
+      const discovery = await runSnmpDiscover(targetHost, auth, walkRootOid);
 
       await writeAuditLog({
         actor: session,

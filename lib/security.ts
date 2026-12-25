@@ -164,6 +164,116 @@ export function enforceRateLimit(
   rateLimitStore.set(key, recent);
 }
 
+/**
+ * Reads and parses a JSON request body while enforcing a maximum byte size
+ * using streaming chunk reads so missing Content-Length cannot cause
+ * unbounded buffering.
+ */
+export async function parseJsonBody(
+  req: NextRequest | Request,
+  maxBytes = 65_536
+): Promise<unknown> {
+  const contentLengthHeader = req.headers.get("content-length");
+  if (contentLengthHeader) {
+    const declared = Number(contentLengthHeader);
+    if (Number.isFinite(declared) && declared > maxBytes) {
+      throw new AuthzError("Request payload too large", 413);
+    }
+  }
+
+  let rawText = "";
+  if (req.body && typeof req.body.getReader === "function") {
+    const reader = req.body.getReader();
+    const decoder = new TextDecoder("utf-8", { fatal: false });
+    let totalBytes = 0;
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) {
+          totalBytes += value.byteLength;
+          if (totalBytes > maxBytes) {
+            await reader.cancel().catch(() => {});
+            throw new AuthzError("Request payload too large", 413);
+          }
+          rawText += decoder.decode(value, { stream: true });
+        }
+      }
+      rawText += decoder.decode();
+    } catch (err) {
+      if (err instanceof AuthzError) throw err;
+      return null;
+    }
+  } else {
+    try {
+      rawText = await req.text();
+    } catch {
+      return null;
+    }
+    if (Buffer.byteLength(rawText, "utf8") > maxBytes) {
+      throw new AuthzError("Request payload too large", 413);
+    }
+  }
+
+  if (!rawText.trim()) {
+    return null;
+  }
+
+  try {
+    return JSON.parse(rawText);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Strictly parses an integer query parameter within [min, max], throwing 400
+ * on malformed or out-of-range values instead of silently coercing.
+ */
+export function parseIntQueryParam(
+  raw: string | null,
+  fallback: number,
+  min: number,
+  max: number,
+  label: string
+): number {
+  if (raw === null || raw.trim() === "") {
+    return fallback;
+  }
+  const trimmed = raw.trim();
+  if (!/^-?\d+$/.test(trimmed)) {
+    throw new AuthzError(`Invalid ${label} parameter`, 400);
+  }
+  const parsed = Number(trimmed);
+  if (!Number.isSafeInteger(parsed) || parsed < min || parsed > max) {
+    throw new AuthzError(`Invalid ${label} parameter`, 400);
+  }
+  return parsed;
+}
+
+/**
+ * Strictly parses a date/ISO timestamp query parameter, throwing 400 if malformed.
+ */
+export function parseDateQueryParam(
+  raw: string | null | undefined,
+  label: string,
+  endOfDayIfDateOnly = false
+): Date | undefined {
+  if (!raw || raw.trim() === "") {
+    return undefined;
+  }
+  const trimmed = raw.trim();
+  const parsed = new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) {
+    throw new AuthzError(`Invalid ${label} date parameter`, 400);
+  }
+  if (endOfDayIfDateOnly && /^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    parsed.setUTCHours(23, 59, 59, 999);
+  }
+  return parsed;
+}
+
 export function getClientIp(req: NextRequest): string {
   const xff = req.headers.get("x-forwarded-for");
   if (xff) {

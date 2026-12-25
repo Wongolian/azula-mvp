@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import { DM_Sans } from "next/font/google";
 import "./globals.css";
 import { Navbar } from "@/components/Navbar";
 import { ThemeProvider } from "@/components/ThemeProvider";
@@ -7,15 +7,9 @@ import { ToastProvider } from "@/components/ui/ToastProvider";
 import { getSession, isMockAuthEnabled } from "@/lib/session";
 import { getSnmpMode } from "@/lib/snmp";
 
-const inter = Inter({
+const dmSans = DM_Sans({
   subsets: ["latin"],
-  variable: "--font-inter",
-  display: "swap",
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  variable: "--font-jetbrains-mono",
+  variable: "--font-dm-sans",
   display: "swap",
 });
 
@@ -43,12 +37,18 @@ export default async function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${inter.variable} ${jetbrainsMono.variable}`}
+      className={dmSans.variable}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body className="min-h-screen bg-[var(--background)] font-sans text-[var(--foreground)] antialiased selection:bg-blue-500/20 selection:text-blue-700 dark:selection:text-blue-200">
+      <body className="min-h-screen bg-(--background) font-sans text-(--foreground) antialiased selection:bg-blue-500/20 selection:text-blue-700 dark:selection:text-blue-200">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-60 focus:rounded-lg focus:bg-blue-600 focus:px-3.5 focus:py-2 focus:text-xs focus:font-semibold focus:text-white focus:shadow-lg focus:outline-none"
+        >
+          Skip to main content
+        </a>
         <ThemeProvider>
           <ToastProvider>
             <Navbar
@@ -56,7 +56,11 @@ export default async function RootLayout({
               mockAuthEnabled={mockAuthEnabled}
               snmpMode={snmpMode}
             />
-            <main className="mx-auto w-full max-w-[2400px] px-4 py-5 sm:px-6 lg:px-10 lg:py-6">
+            <main
+              id="main-content"
+              tabIndex={-1}
+              className="mx-auto w-full max-w-[2400px] px-4 py-5 focus:outline-none sm:px-6 lg:px-10 lg:py-6"
+            >
               {children}
             </main>
           </ToastProvider>

@@ -12,6 +12,8 @@
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "tsx db/seed.ts",
     "db:seed-fleet": "tsx db/seed-fleet.ts",
+    "db:seed-scale": "tsx db/seed-scale.ts",
+    "db:seed-test": "tsx db/seed-test-pdus.ts",
     "snmp:test": "node -e \"process.env.NODE_OPTIONS='--openssl-legacy-provider'; const r = require('child_process').spawnSync(process.execPath, ['./node_modules/tsx/dist/cli.mjs', 'scripts/test-pdu.ts', ...process.argv.slice(1)], {stdio:'inherit'}); process.exit(r.status ?? 1)\" --",
     "snmp:capture": "node -e \"process.env.NODE_OPTIONS='--openssl-legacy-provider'; const r = require('child_process').spawnSync(process.execPath, ['./node_modules/tsx/dist/cli.mjs', 'scripts/capture-pdu-fixture.ts', ...process.argv.slice(1)], {stdio:'inherit'}); process.exit(r.status ?? 1)\" --",
     "snmp:discover": "node -e \"process.env.NODE_OPTIONS='--openssl-legacy-provider'; const r = require('child_process').spawnSync(process.execPath, ['./node_modules/tsx/dist/cli.mjs', 'scripts/discover-pdu.ts', ...process.argv.slice(1)], {stdio:'inherit'}); process.exit(r.status ?? 1)\" --",

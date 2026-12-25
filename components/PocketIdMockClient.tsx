@@ -104,9 +104,7 @@ export function PocketIdMockClient({
                     Mock OIDC
                   </span>
                 </div>
-                <span className="font-mono text-xs text-zinc-500 dark:text-zinc-400">
-                  {issuer}
-                </span>
+                
               </div>
             </div>
 
@@ -128,35 +126,9 @@ export function PocketIdMockClient({
               Authorize{" "}
               <span className="text-blue-600 dark:text-blue-400">Azula PDU</span>
             </h1>
-            <p className="text-sm text-zinc-600 dark:text-zinc-400">
-              Select a seeded directory persona below to simulate a Pocket ID
-              Passkey + OIDC token exchange for your manager demo.
-            </p>
+      
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-xs dark:border-zinc-800/80 dark:bg-zinc-950/60">
-            <span className="flex items-center gap-1.5 text-zinc-500 dark:text-zinc-400">
-              <Lock className="h-3.5 w-3.5 text-zinc-400 dark:text-zinc-500" />
-              Client:
-              <code className="font-mono text-zinc-800 dark:text-zinc-200">
-                {clientId}
-              </code>
-            </span>
-            <span className="text-zinc-300 dark:text-zinc-700">|</span>
-            <span className="text-zinc-500 dark:text-zinc-400">
-              Scopes:{" "}
-              <code className="font-mono text-zinc-800 dark:text-zinc-200">
-                openid profile email groups
-              </code>
-            </span>
-            <span className="text-zinc-300 dark:text-zinc-700">|</span>
-            <span className="text-zinc-500 dark:text-zinc-400">
-              Redirect:{" "}
-              <code className="font-mono text-zinc-800 dark:text-zinc-200">
-                {callbackUrl}
-              </code>
-            </span>
-          </div>
 
           {error && (
             <div

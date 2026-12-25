@@ -176,38 +176,169 @@ export interface AccessiblePduSummary extends PublicPdu {
   matchedOutletsCount: number;
 }
 
+export interface UserGrantScope {
+  isAdmin: boolean;
+  hasAnyGrant: boolean;
+  pduWideRoleMap: Map<string, AccessRole>;
+  outletRoleMap: Map<string, AccessRole>;
+  outletIdsByPduMap: Map<string, Set<string>>;
+  wholePduIds: string[];
+  specificOutletIds: string[];
+  accessiblePduIds: string[];
+  outletRbacWhere: SQL | undefined;
+  pduRbacWhere: SQL | undefined;
+}
+
+export async function resolveUserGrantScope(
+  session: SessionUser
+): Promise<UserGrantScope> {
+  const pduWideRoleMap = new Map<string, AccessRole>();
+  const outletRoleMap = new Map<string, AccessRole>();
+  const outletIdsByPduMap = new Map<string, Set<string>>();
+
+  if (session.isAdmin) {
+    return {
+      isAdmin: true,
+      hasAnyGrant: true,
+      pduWideRoleMap,
+      outletRoleMap,
+      outletIdsByPduMap,
+      wholePduIds: [],
+      specificOutletIds: [],
+      accessiblePduIds: [],
+      outletRbacWhere: undefined,
+      pduRbacWhere: undefined,
+    };
+  }
+
+  const grants = await db
+    .select({
+      pduId: accessGrants.pduId,
+      outletId: accessGrants.outletId,
+      role: accessGrants.role,
+    })
+    .from(accessGrants)
+    .where(principalCondition(session));
+
+  if (grants.length === 0) {
+    return {
+      isAdmin: false,
+      hasAnyGrant: false,
+      pduWideRoleMap,
+      outletRoleMap,
+      outletIdsByPduMap,
+      wholePduIds: [],
+      specificOutletIds: [],
+      accessiblePduIds: [],
+      outletRbacWhere: undefined,
+      pduRbacWhere: undefined,
+    };
+  }
+
+  const wholePduSet = new Set<string>();
+  const specificOutletSet = new Set<string>();
+  const accessiblePduSet = new Set<string>();
+
+  for (const g of grants) {
+    const role = g.role as AccessRole;
+    accessiblePduSet.add(g.pduId);
+    if (g.outletId === null) {
+      wholePduSet.add(g.pduId);
+      const existing = pduWideRoleMap.get(g.pduId);
+      if (!existing || ROLE_RANK[role] > ROLE_RANK[existing]) {
+        pduWideRoleMap.set(g.pduId, role);
+      }
+    } else {
+      specificOutletSet.add(g.outletId);
+      const existing = outletRoleMap.get(g.outletId);
+      if (!existing || ROLE_RANK[role] > ROLE_RANK[existing]) {
+        outletRoleMap.set(g.outletId, role);
+      }
+      let set = outletIdsByPduMap.get(g.pduId);
+      if (!set) {
+        set = new Set<string>();
+        outletIdsByPduMap.set(g.pduId, set);
+      }
+      set.add(g.outletId);
+    }
+  }
+
+  const wholePduIds = Array.from(wholePduSet);
+  const specificOutletIds = Array.from(specificOutletSet);
+  const accessiblePduIds = Array.from(accessiblePduSet);
+
+  let outletRbacWhere: SQL | undefined;
+  if (wholePduIds.length > 0 && specificOutletIds.length > 0) {
+    outletRbacWhere = or(
+      inArray(outlets.pduId, wholePduIds),
+      inArray(outlets.id, specificOutletIds)
+    );
+  } else if (wholePduIds.length > 0) {
+    outletRbacWhere = inArray(outlets.pduId, wholePduIds);
+  } else if (specificOutletIds.length > 0) {
+    outletRbacWhere = inArray(outlets.id, specificOutletIds);
+  }
+
+  const pduRbacWhere =
+    accessiblePduIds.length > 0 ? inArray(pdus.id, accessiblePduIds) : undefined;
+
+  return {
+    isAdmin: false,
+    hasAnyGrant: true,
+    pduWideRoleMap,
+    outletRoleMap,
+    outletIdsByPduMap,
+    wholePduIds,
+    specificOutletIds,
+    accessiblePduIds,
+    outletRbacWhere,
+    pduRbacWhere,
+  };
+}
+
 export async function getAccessiblePdus(
   session: SessionUser,
   searchQuery?: string
 ): Promise<AccessiblePduSummary[]> {
-  const q = searchQuery?.trim() ?? "";
+  const scope = await resolveUserGrantScope(session);
+  if (!scope.hasAnyGrant) return [];
 
-  let allPdus: Pdu[];
+  const q = searchQuery?.trim() ?? "";
+  const filterConds: SQL[] = [];
+  if (scope.pduRbacWhere) {
+    filterConds.push(scope.pduRbacWhere);
+  }
+
   if (q.length > 0) {
     const pattern = `%${escapeLikePattern(q)}%`;
     const macHex = extractMacSearchHex(q);
     const macPattern = macHex ? `%${macHex}%` : null;
 
+    const outletTextCond = macPattern
+      ? or(
+          sql`${outlets.connectedMac}::text ILIKE ${pattern}`,
+          sql`replace(${outlets.connectedMac}::text, ':', '') ILIKE ${macPattern}`,
+          ilike(outlets.connectedDeviceName, pattern),
+          ilike(outlets.label, pattern)
+        )
+      : or(
+          sql`${outlets.connectedMac}::text ILIKE ${pattern}`,
+          ilike(outlets.connectedDeviceName, pattern),
+          ilike(outlets.label, pattern)
+        );
+
+    // Authorization-aware outlet search: only match outlets the user can actually view
+    const outletSearchWhere = scope.outletRbacWhere
+      ? and(scope.outletRbacWhere, outletTextCond)
+      : outletTextCond;
+
     const matchingMacRows = await db
       .select({ pduId: outlets.pduId })
       .from(outlets)
-      .where(
-        macPattern
-          ? or(
-              sql`${outlets.connectedMac}::text ILIKE ${pattern}`,
-              sql`replace(${outlets.connectedMac}::text, ':', '') ILIKE ${macPattern}`,
-              ilike(outlets.connectedDeviceName, pattern),
-              ilike(outlets.label, pattern)
-            )
-          : or(
-              sql`${outlets.connectedMac}::text ILIKE ${pattern}`,
-              ilike(outlets.connectedDeviceName, pattern),
-              ilike(outlets.label, pattern)
-            )
-      );
+      .where(outletSearchWhere);
     const macPduIds = [...new Set(matchingMacRows.map((r) => r.pduId))];
 
-    const pduTextConds = [
+    const pduTextConds: SQL[] = [
       ilike(pdus.name, pattern),
       ilike(pdus.location, pattern),
       ilike(pdus.fqdn, pattern),
@@ -218,56 +349,34 @@ export async function getAccessiblePdus(
       ...(macPduIds.length > 0 ? [inArray(pdus.id, macPduIds)] : []),
     ];
 
-    allPdus = await db
-      .select()
-      .from(pdus)
-      .where(or(...pduTextConds))
-      .orderBy(asc(pdus.name));
-  } else {
-    allPdus = await db.select().from(pdus).orderBy(asc(pdus.name));
+    filterConds.push(or(...pduTextConds)!);
   }
 
+  const matchedPdus = await db
+    .select()
+    .from(pdus)
+    .where(filterConds.length > 0 ? and(...filterConds) : undefined)
+    .orderBy(asc(pdus.name), asc(pdus.id));
+
   if (session.isAdmin) {
-    return allPdus.map((p) => ({
+    return matchedPdus.map((p) => ({
       ...toPublicPdu(p),
       effectiveRole: "pdu_power",
       matchedOutletsCount: p.outletCount,
     }));
   }
 
-  if (allPdus.length === 0) return [];
+  return matchedPdus.map((pdu) => {
+    const pduWideRole = scope.pduWideRoleMap.get(pdu.id);
+    const outletSpecificCount = scope.outletIdsByPduMap.get(pdu.id)?.size ?? 0;
+    const effectiveRole: AccessRole = pduWideRole ?? "viewer";
 
-  const userGrants = await db
-    .select()
-    .from(accessGrants)
-    .where(principalCondition(session));
-
-  const results: AccessiblePduSummary[] = [];
-
-  for (const pdu of allPdus) {
-    const pduGrants = userGrants.filter((g) => g.pduId === pdu.id);
-    if (pduGrants.length === 0) continue;
-
-    const pduWideRoles = pduGrants
-      .filter((g) => g.outletId === null)
-      .map((g) => g.role as AccessRole);
-    const outletSpecificCount = new Set(
-      pduGrants.filter((g) => g.outletId !== null).map((g) => g.outletId)
-    ).size;
-
-    const effectiveRole =
-      highestRole(pduWideRoles) ??
-      highestRole(pduGrants.map((g) => g.role as AccessRole)) ??
-      "viewer";
-
-    results.push({
+    return {
       ...toPublicPdu(pdu),
       effectiveRole,
-      matchedOutletsCount: pduWideRoles.length > 0 ? pdu.outletCount : outletSpecificCount,
-    });
-  }
-
-  return results;
+      matchedOutletsCount: pduWideRole ? pdu.outletCount : outletSpecificCount,
+    };
+  });
 }
 
 export interface OutletWithRole extends Outlet {
@@ -299,24 +408,39 @@ export async function getPduWithAccessibleOutlets(
   }
 
   const grants = await db
-    .select()
+    .select({
+      outletId: accessGrants.outletId,
+      role: accessGrants.role,
+    })
     .from(accessGrants)
     .where(and(eq(accessGrants.pduId, pduId), principalCondition(session)));
 
-  const pduWideRoles = grants
-    .filter((g) => g.outletId === null)
-    .map((g) => g.role as AccessRole);
-  const pduWideBest = highestRole(pduWideRoles);
+  let pduWideBest: AccessRole | null = null;
+  const outletRoleMap = new Map<string, AccessRole>();
+
+  for (const g of grants) {
+    const role = g.role as AccessRole;
+    if (g.outletId === null) {
+      if (!pduWideBest || ROLE_RANK[role] > ROLE_RANK[pduWideBest]) {
+        pduWideBest = role;
+      }
+    } else {
+      const existing = outletRoleMap.get(g.outletId);
+      if (!existing || ROLE_RANK[role] > ROLE_RANK[existing]) {
+        outletRoleMap.set(g.outletId, role);
+      }
+    }
+  }
 
   const visibleOutlets: OutletWithRole[] = [];
   for (const outlet of pduOutlets) {
-    const outletRoles = grants
-      .filter((g) => g.outletId === outlet.id)
-      .map((g) => g.role as AccessRole);
-    const combined = highestRole([
-      ...(pduWideBest ? [pduWideBest] : []),
-      ...outletRoles,
-    ]);
+    const outletBest = outletRoleMap.get(outlet.id);
+    const combined =
+      pduWideBest && outletBest
+        ? ROLE_RANK[pduWideBest] >= ROLE_RANK[outletBest]
+          ? pduWideBest
+          : outletBest
+        : pduWideBest ?? outletBest ?? null;
     if (combined) {
       visibleOutlets.push({ ...outlet, effectiveRole: combined });
     }
@@ -371,6 +495,8 @@ export interface OutletQueryOptions {
   status?: "ON" | "OFF" | "UNKNOWN";
   tag?: string;
   pduId?: string;
+  sortKey?: "outlet" | "device" | "pdu" | "status";
+  sortDir?: "asc" | "desc";
   page?: number;
   pageSize?: number;
 }
@@ -399,56 +525,12 @@ export async function getAccessibleOutletsPaginated(
     availableTags: [],
   };
 
-  let pduWideRoleMap = new Map<string, AccessRole>();
-  let outletRoleMap = new Map<string, AccessRole>();
-  let rbacWhere: SQL | undefined;
-
-  if (!session.isAdmin) {
-    const grants = await db
-      .select()
-      .from(accessGrants)
-      .where(principalCondition(session));
-
-    if (grants.length === 0) {
-      return emptyResult;
-    }
-
-    const wholePduIds = new Set<string>();
-    const specificOutletIds = new Set<string>();
-
-    for (const g of grants) {
-      const role = g.role as AccessRole;
-      if (g.outletId === null) {
-        wholePduIds.add(g.pduId);
-        const existing = pduWideRoleMap.get(g.pduId);
-        if (!existing || ROLE_RANK[role] > ROLE_RANK[existing]) {
-          pduWideRoleMap.set(g.pduId, role);
-        }
-      } else {
-        specificOutletIds.add(g.outletId);
-        const existing = outletRoleMap.get(g.outletId);
-        if (!existing || ROLE_RANK[role] > ROLE_RANK[existing]) {
-          outletRoleMap.set(g.outletId, role);
-        }
-      }
-    }
-
-    const pduIdList = Array.from(wholePduIds);
-    const outletIdList = Array.from(specificOutletIds);
-
-    if (pduIdList.length > 0 && outletIdList.length > 0) {
-      rbacWhere = or(
-        inArray(outlets.pduId, pduIdList),
-        inArray(outlets.id, outletIdList)
-      );
-    } else if (pduIdList.length > 0) {
-      rbacWhere = inArray(outlets.pduId, pduIdList);
-    } else if (outletIdList.length > 0) {
-      rbacWhere = inArray(outlets.id, outletIdList);
-    } else {
-      return emptyResult;
-    }
+  const scope = await resolveUserGrantScope(session);
+  if (!scope.hasAnyGrant) {
+    return emptyResult;
   }
+
+  const { pduWideRoleMap, outletRoleMap, outletRbacWhere: rbacWhere } = scope;
 
   const filterConds: SQL[] = [];
   if (rbacWhere) filterConds.push(rbacWhere);
@@ -524,6 +606,16 @@ export async function getAccessibleOutletsPaginated(
   const page = Math.min(requestedPage, totalPages);
   const offset = (page - 1) * pageSize;
 
+  const dirFn = options.sortDir === "desc" ? desc : asc;
+  const orderByCols =
+    options.sortKey === "outlet"
+      ? [dirFn(outlets.outletNumber), asc(pdus.name), asc(outlets.id)]
+      : options.sortKey === "device"
+        ? [dirFn(outlets.connectedDeviceName), asc(pdus.name), asc(outlets.outletNumber), asc(outlets.id)]
+        : options.sortKey === "status"
+          ? [dirFn(outlets.status), asc(pdus.name), asc(outlets.outletNumber), asc(outlets.id)]
+          : [dirFn(pdus.name), asc(outlets.outletNumber), asc(outlets.id)];
+
   const rows = await db
     .select({
       id: outlets.id,
@@ -546,7 +638,7 @@ export async function getAccessibleOutletsPaginated(
     .from(outlets)
     .innerJoin(pdus, eq(outlets.pduId, pdus.id))
     .where(whereClause)
-    .orderBy(asc(pdus.name), asc(outlets.outletNumber))
+    .orderBy(...orderByCols)
     .limit(pageSize)
     .offset(offset);
 
@@ -601,18 +693,112 @@ export async function getAccessiblePdusPaginated(
   session: SessionUser,
   options: { q?: string; tag?: string; page?: number; pageSize?: number } = {}
 ): Promise<PaginatedPdusResult> {
-  const all = await getAccessiblePdus(session, options.q);
-  const tag = options.tag?.trim();
-  const filtered = tag ? all.filter((p) => (p.tags ?? []).includes(tag)) : all;
-
   const pageSize = Math.min(Math.max(options.pageSize ?? 25, 10), 100);
-  const total = filtered.length;
+  const requestedPage = Math.max(options.page ?? 1, 1);
+
+  const scope = await resolveUserGrantScope(session);
+  if (!scope.hasAnyGrant) {
+    return {
+      items: [],
+      total: 0,
+      page: 1,
+      pageSize,
+      totalPages: 1,
+    };
+  }
+
+  const filterConds: SQL[] = [];
+  if (scope.pduRbacWhere) {
+    filterConds.push(scope.pduRbacWhere);
+  }
+
+  const tag = options.tag?.trim();
+  if (tag) {
+    filterConds.push(sql`${tag} = ANY(${pdus.tags})`);
+  }
+
+  const q = options.q?.trim();
+  if (q) {
+    const pattern = `%${escapeLikePattern(q)}%`;
+    const macHex = extractMacSearchHex(q);
+    const macPattern = macHex ? `%${macHex}%` : null;
+
+    const outletTextCond = macPattern
+      ? or(
+          sql`${outlets.connectedMac}::text ILIKE ${pattern}`,
+          sql`replace(${outlets.connectedMac}::text, ':', '') ILIKE ${macPattern}`,
+          ilike(outlets.connectedDeviceName, pattern),
+          ilike(outlets.label, pattern)
+        )
+      : or(
+          sql`${outlets.connectedMac}::text ILIKE ${pattern}`,
+          ilike(outlets.connectedDeviceName, pattern),
+          ilike(outlets.label, pattern)
+        );
+
+    const outletSearchWhere = scope.outletRbacWhere
+      ? and(scope.outletRbacWhere, outletTextCond)
+      : outletTextCond;
+
+    const matchingMacRows = await db
+      .select({ pduId: outlets.pduId })
+      .from(outlets)
+      .where(outletSearchWhere);
+    const macPduIds = [...new Set(matchingMacRows.map((r) => r.pduId))];
+
+    const pduTextConds: SQL[] = [
+      ilike(pdus.name, pattern),
+      ilike(pdus.location, pattern),
+      ilike(pdus.fqdn, pattern),
+      sql`array_to_string(${pdus.tags}, ' ') ILIKE ${pattern}`,
+      ...(macPattern
+        ? [sql`replace(${pdus.macAddress}::text, ':', '') ILIKE ${macPattern}`]
+        : []),
+      ...(macPduIds.length > 0 ? [inArray(pdus.id, macPduIds)] : []),
+    ];
+
+    filterConds.push(or(...pduTextConds)!);
+  }
+
+  const whereClause = filterConds.length > 0 ? and(...filterConds) : undefined;
+
+  const [countRows] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(pdus)
+    .where(whereClause);
+
+  const total = countRows?.count ?? 0;
   const totalPages = Math.max(Math.ceil(total / pageSize), 1);
-  const page = Math.min(Math.max(options.page ?? 1, 1), totalPages);
-  const start = (page - 1) * pageSize;
+  const page = Math.min(requestedPage, totalPages);
+  const offset = (page - 1) * pageSize;
+
+  const rows = await db
+    .select()
+    .from(pdus)
+    .where(whereClause)
+    .orderBy(asc(pdus.name), asc(pdus.id))
+    .limit(pageSize)
+    .offset(offset);
+
+  const items: AccessiblePduSummary[] = rows.map((pdu) => {
+    if (session.isAdmin) {
+      return {
+        ...toPublicPdu(pdu),
+        effectiveRole: "pdu_power",
+        matchedOutletsCount: pdu.outletCount,
+      };
+    }
+    const pduWideRole = scope.pduWideRoleMap.get(pdu.id);
+    const outletSpecificCount = scope.outletIdsByPduMap.get(pdu.id)?.size ?? 0;
+    return {
+      ...toPublicPdu(pdu),
+      effectiveRole: pduWideRole ?? "viewer",
+      matchedOutletsCount: pduWideRole ? pdu.outletCount : outletSpecificCount,
+    };
+  });
 
   return {
-    items: filtered.slice(start, start + pageSize),
+    items,
     total,
     page,
     pageSize,

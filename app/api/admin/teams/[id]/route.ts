@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db, teams } from "@/db";
 import { writeAuditLog } from "@/lib/audit";
 import { handleApiError, requireAdmin } from "@/lib/authz";
-import { assertSameOrigin, assertUuid } from "@/lib/security";
+import { assertSameOrigin, assertUuid, parseJsonBody } from "@/lib/security";
 import { getSession } from "@/lib/session";
 import { updateTeamSchema } from "@/lib/validation";
 
@@ -20,7 +20,7 @@ export async function PATCH(
     assertUuid(id, "team");
     const session = requireAdmin(await getSession());
 
-    const json = await req.json().catch(() => null);
+    const json = await parseJsonBody(req);
     const parsed = updateTeamSchema.safeParse(json);
     if (!parsed.success) {
       return NextResponse.json(

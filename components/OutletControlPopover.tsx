@@ -15,6 +15,8 @@ import {
   CopyMacButton,
   PowerActionGroup,
 } from "./ui/MotionPrimitives";
+import { getOutletStatusMeta } from "@/lib/ui-helpers";
+import { Badge } from "./ui/primitives";
 
 export interface PopoverOutletInfo {
   id: string;
@@ -122,6 +124,7 @@ export function OutletControlPopover({
   }
 
   const displayLabel = outlet.label || `Outlet ${outlet.outletNumber}`;
+  const statusMeta = getOutletStatusMeta(outlet.status);
 
   return (
     <>
@@ -177,7 +180,7 @@ export function OutletControlPopover({
               left: coords.left,
               transform: coords.flipUp ? "translateY(-100%)" : undefined,
             }}
-            className="animate-rubber-in z-50 flex w-[304px] max-w-[calc(100vw-24px)] flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4 text-left shadow-2xl ring-1 ring-black/5 dark:border-zinc-700/80 dark:bg-zinc-900 dark:ring-black/50"
+            className="animate-rubber-in z-50 flex w-76 max-w-[calc(100vw-24px)] flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4 text-left shadow-2xl ring-1 ring-black/5 dark:border-zinc-700/80 dark:bg-zinc-900 dark:ring-black/50"
           >
             {/* Header */}
             <div className="animate-mask-reveal flex items-start justify-between gap-2 border-b border-zinc-200 pb-3 dark:border-zinc-800">
@@ -191,7 +194,7 @@ export function OutletControlPopover({
                   </span>
                 </div>
                 <p className="mt-1 truncate text-xs text-zinc-500 dark:text-zinc-400">
-                  {outlet.connectedDeviceName || "Unassigned device"}
+                  {outlet.connectedDeviceName || "Unassigned Device"}
                 </p>
                 {outlet.connectedMac && (
                   <div className="mt-1">
@@ -199,17 +202,13 @@ export function OutletControlPopover({
                   </div>
                 )}
               </div>
-              <span
-                className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
-                  outlet.status === "ON"
-                    ? "border-emerald-500/30 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"
-                    : outlet.status === "OFF"
-                      ? "border-rose-500/30 bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300"
-                      : "border-zinc-200 bg-zinc-100 text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
-                }`}
-              >
-                {outlet.status}
-              </span>
+              <Badge variant={statusMeta.variant} className="shrink-0">
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${statusMeta.dotClass}`}
+                  aria-hidden="true"
+                />
+                {statusMeta.label}
+              </Badge>
             </div>
 
             {/* Power Actions with Full-Width Pulse-to-Confirm */}

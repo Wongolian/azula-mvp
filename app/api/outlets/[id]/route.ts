@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db, outlets } from "@/db";
 import { writeAuditLog } from "@/lib/audit";
 import { handleApiError, requireOutletPermission } from "@/lib/authz";
-import { assertSameOrigin, assertUuid } from "@/lib/security";
+import { assertSameOrigin, assertUuid, parseJsonBody } from "@/lib/security";
 import { getSession } from "@/lib/session";
 import { assertUniqueMac } from "@/lib/uniqueness";
 import { updateOutletMetadataSchema } from "@/lib/validation";
@@ -25,7 +25,7 @@ export async function PATCH(
       "outlet_power"
     );
 
-    const json = await req.json().catch(() => null);
+    const json = await parseJsonBody(req);
     const parsed = updateOutletMetadataSchema.safeParse(json);
     if (!parsed.success) {
       return NextResponse.json(

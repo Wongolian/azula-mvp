@@ -12,7 +12,7 @@ import {
 } from "@/lib/authz";
 import { encryptSecret } from "@/lib/crypto";
 import { findCatalogModel } from "@/lib/pdu-models";
-import { assertSameOrigin, assertUuid } from "@/lib/security";
+import { assertSameOrigin, assertUuid, parseJsonBody } from "@/lib/security";
 import { getSession } from "@/lib/session";
 import { assertUniqueHostname, assertUniqueMac } from "@/lib/uniqueness";
 import { updatePduSchema, type InlineSnmpConfig } from "@/lib/validation";
@@ -77,7 +77,7 @@ export async function PATCH(
     assertUuid(id, "PDU");
     const session = requireAdmin(await getSession());
 
-    const json = await req.json().catch(() => null);
+    const json = await parseJsonBody(req);
     const parsed = updatePduSchema.safeParse(json);
     if (!parsed.success) {
       return NextResponse.json(

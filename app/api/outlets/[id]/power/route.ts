@@ -3,7 +3,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { db, outlets, snmpCredentials } from "@/db";
 import { writeAuditLog } from "@/lib/audit";
 import { handleApiError, requireOutletPermission } from "@/lib/authz";
-import { assertSameOrigin, assertUuid, enforceRateLimit } from "@/lib/security";
+import {
+  assertSameOrigin,
+  assertUuid,
+  enforceRateLimit,
+  parseJsonBody,
+} from "@/lib/security";
 import { getSession } from "@/lib/session";
 import { snmpService } from "@/lib/snmp";
 import { outletPowerBodySchema } from "@/lib/validation";
@@ -26,7 +31,7 @@ export async function POST(
     );
     enforceRateLimit(`power:${session.userId}`, 20, 60_000);
 
-    const json = await req.json().catch(() => null);
+    const json = await parseJsonBody(req);
     const parsed = outletPowerBodySchema.safeParse(json);
     if (!parsed.success) {
       return NextResponse.json(

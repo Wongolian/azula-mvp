@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db, teams } from "@/db";
 import { writeAuditLog } from "@/lib/audit";
 import { handleApiError, requireAdmin } from "@/lib/authz";
-import { assertSameOrigin } from "@/lib/security";
+import { assertSameOrigin, parseJsonBody } from "@/lib/security";
 import { getSession } from "@/lib/session";
 import { createTeamSchema } from "@/lib/validation";
 
@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
   try {
     assertSameOrigin(req);
     const session = requireAdmin(await getSession());
-    const json = await req.json().catch(() => null);
+    const json = await parseJsonBody(req);
     const parsed = createTeamSchema.safeParse(json);
 
     if (!parsed.success) {

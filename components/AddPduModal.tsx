@@ -24,10 +24,10 @@ import {
   toSnmpPayload,
   type SnmpFormState,
 } from "./SnmpConfigFields";
+import { Combobox, type ComboboxGroup } from "./ui/Combobox";
 import {
   FormField,
   FormSection,
-  SelectInput,
   SwitchField,
   TextInput,
 } from "./ui/FormFields";
@@ -63,6 +63,30 @@ interface WalkDiscoveryData {
 }
 
 const MANUFACTURER_GROUPS = getCatalogManufacturers();
+
+const PDU_MODEL_GROUPS: ComboboxGroup[] = [
+  ...MANUFACTURER_GROUPS.map((group) => ({
+    label: group.manufacturer,
+    options: group.models.map((m) => ({
+      value: m.id,
+      label: m.model,
+      sublabel: m.type,
+      badge: `${m.outletCount} outlets`,
+      keywords: `${group.manufacturer} ${m.vendorOidProfile}`,
+    })),
+  })),
+  {
+    label: "New / Unknown Hardware",
+    options: [
+      {
+        value: "__auto__",
+        label: "Onboard New Model (Walk & Confirm Outlets)",
+        sublabel: "Auto-detect MIB profile & outlet count via SNMP walk",
+        keywords: "auto discover walk new unknown",
+      },
+    ],
+  },
+];
 
 export function AddPduModal({ open, onClose, onCreated }: AddPduModalProps) {
   const [selectedModel, setSelectedModel] = useState("AP7900B");
@@ -282,31 +306,19 @@ export function AddPduModal({ open, onClose, onCreated }: AddPduModalProps) {
               : undefined
           }
         >
-          <SelectInput
+          <Combobox
             id="add-pdu-model"
             value={selectedModel}
-            onChange={(e) => {
-              setSelectedModel(e.target.value);
+            onChange={(nextValue) => {
+              setSelectedModel(nextValue);
               setMismatch(null);
               setWalkResult(null);
               setWalkConfirmed(false);
             }}
-          >
-            {MANUFACTURER_GROUPS.map((group) => (
-              <optgroup key={group.manufacturer} label={group.manufacturer}>
-                {group.models.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.model} — {m.type} ({m.outletCount} outlets)
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-            <optgroup label="New / Unknown Hardware">
-              <option value="__auto__">
-                Onboard New Model (Walk &amp; Confirm Outlets)
-              </option>
-            </optgroup>
-          </SelectInput>
+            groups={PDU_MODEL_GROUPS}
+            searchPlaceholder="Search APC, Tripp Lite, AP7900B, Switched..."
+            emptyMessage="No catalog models match your search."
+          />
 
           {selectedSpec && (
             <div className="flex flex-wrap items-center gap-2 pt-1 text-xs text-zinc-500 dark:text-zinc-400">
@@ -353,11 +365,11 @@ export function AddPduModal({ open, onClose, onCreated }: AddPduModalProps) {
                 onChange={(e) => setMacAddress(formatMacInput(e.target.value))}
               />
             </FormField>
-            <FormField id="add-pdu-ip" label="IP Address (optional)">
+            <FormField id="add-pdu-ip" label="IP Address (Optional)">
               <TextInput
                 id="add-pdu-ip"
                 mono
-                placeholder="192.168.1.133"
+                placeholder="10.20.1.100"
                 value={ip}
                 onChange={(e) => setIp(e.target.value)}
               />
@@ -483,7 +495,7 @@ export function AddPduModal({ open, onClose, onCreated }: AddPduModalProps) {
               id="walk-confirm-switch"
               checked={walkConfirmed}
               onChange={setWalkConfirmed}
-              label={`Confirm ${confirmedOutletCount} outlets`}
+              label={`Confirm ${confirmedOutletCount} Outlets`}
               description="Verify the detected model and outlet count before provisioning."
             />
           </div>
@@ -494,7 +506,7 @@ export function AddPduModal({ open, onClose, onCreated }: AddPduModalProps) {
             id="skip-verify-switch"
             checked={skipVerify}
             onChange={setSkipVerify}
-            label="Skip live SNMP model check"
+            label="Skip Live SNMP Model Check"
             description="Save offline without polling the device over UDP/161."
           />
         )}
@@ -521,7 +533,7 @@ export function AddPduModal({ open, onClose, onCreated }: AddPduModalProps) {
                 onClick={handleWalkForNewModel}
               >
                 <Search className="h-3.5 w-3.5" />
-                Re-walk
+                Re-Walk
               </Button>
             )}
             <Button type="submit" disabled={submitting}>

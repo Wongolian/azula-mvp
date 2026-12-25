@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  type ReactNode,
+} from "react";
 import { X } from "lucide-react";
 
 type ButtonVariant = "primary" | "secondary" | "outline" | "danger" | "ghost";
@@ -78,9 +85,15 @@ export function Badge({
   );
 }
 
+const ModalContext = createContext<{ titleId: string } | null>(null);
+
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 interface ModalProps {
   open: boolean;
   onClose: () => void;
+  disableClose?: boolean;
   maxWidthClass?: string;
   children: ReactNode;
 }
@@ -88,35 +101,96 @@ interface ModalProps {
 export function Modal({
   open,
   onClose,
+  disableClose = false,
   maxWidthClass = "max-w-2xl",
   children,
 }: ModalProps) {
+  const titleId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  const disableCloseRef = useRef(disableClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    disableCloseRef.current = disableClose;
+  }, [disableClose]);
+
   useEffect(() => {
     if (!open) return;
+
+    const previouslyFocused =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+
+    // Move focus into the modal on open
+    const focusTimer = window.setTimeout(() => {
+      if (dialogRef.current && !dialogRef.current.contains(document.activeElement)) {
+        const firstFocusable =
+          dialogRef.current.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
+        (firstFocusable ?? dialogRef.current).focus();
+      }
+    }, 0);
+
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && !disableCloseRef.current) {
+        onCloseRef.current();
+        return;
+      }
+      if (e.key === "Tab" && dialogRef.current) {
+        const focusables = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
+        );
+        if (focusables.length === 0) {
+          e.preventDefault();
+          dialogRef.current.focus();
+          return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     };
+
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose]);
+    return () => {
+      window.clearTimeout(focusTimer);
+      window.removeEventListener("keydown", onKeyDown);
+      previouslyFocused?.focus?.();
+    };
+  }, [open]);
 
   if (!open) return null;
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 p-4 backdrop-blur-xs dark:bg-black/75"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
+    <ModalContext.Provider value={{ titleId }}>
       <div
-        className={`animate-modal-in flex max-h-[90vh] w-full flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900 ${maxWidthClass}`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/70 p-4 backdrop-blur-xs dark:bg-black/80"
+        onClick={(e) => {
+          if (e.target === e.currentTarget && !disableClose) onClose();
+        }}
       >
-        {children}
+        <div
+          ref={dialogRef}
+          tabIndex={-1}
+          className={`animate-modal-in flex max-h-[90vh] w-full flex-col overflow-hidden overscroll-contain rounded-2xl border border-zinc-200/90 bg-white shadow-2xl ring-1 ring-black/5 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900 dark:ring-white/6 ${maxWidthClass}`}
+        >
+          {children}
+        </div>
       </div>
-    </div>
+    </ModalContext.Provider>
   );
 }
 
@@ -124,15 +198,21 @@ export function ModalHeader({
   title,
   description,
   onClose,
+  disableClose = false,
 }: {
   title: string;
   description?: string;
   onClose: () => void;
+  disableClose?: boolean;
 }) {
+  const modalCtx = useContext(ModalContext);
   return (
-    <div className="flex items-start justify-between gap-4 border-b border-zinc-200 px-6 py-4 dark:border-zinc-800">
+    <div className="flex items-start justify-between gap-4 border-b border-zinc-200 bg-zinc-50/40 px-6 py-4 dark:border-zinc-800 dark:bg-zinc-950/30">
       <div className="flex flex-col gap-0.5">
-        <h2 className="text-base font-semibold text-zinc-950 dark:text-white">
+        <h2
+          id={modalCtx?.titleId}
+          className="text-[15px] font-semibold tracking-tight text-zinc-950 dark:text-white"
+        >
           {title}
         </h2>
         {description && (
@@ -144,8 +224,9 @@ export function ModalHeader({
       <button
         type="button"
         aria-label="Close modal"
+        disabled={disableClose}
         onClick={onClose}
-        className="rounded-lg p-1.5 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white"
+        className="rounded-lg p-1.5 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:pointer-events-none disabled:opacity-40 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white"
       >
         <X className="h-4 w-4" />
       </button>

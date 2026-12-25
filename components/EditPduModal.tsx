@@ -18,6 +18,7 @@ import {
   toSnmpPayload,
   type SnmpFormState,
 } from "./SnmpConfigFields";
+import { Combobox, type ComboboxGroup } from "./ui/Combobox";
 import { FormAlert } from "./ui/FormAlert";
 import {
   FormField,
@@ -26,6 +27,7 @@ import {
   SelectInput,
   TextInput,
 } from "./ui/FormFields";
+import { TabPanel, UnderlineTabs } from "./ui/Tabs";
 import { Badge, Button, Modal, ModalHeader } from "./ui/primitives";
 
 export interface EditPduTarget {
@@ -76,7 +78,7 @@ export function EditPduModal({
   onClose,
   onSaved,
 }: EditPduModalProps) {
-  const [activeTab, setActiveTab] = useState<"general" | "snmp">("general");
+  const [activeTab, setActiveTab] = useState<"general" | "access" | "snmp">("general");
   const [statusMsg, setStatusMsg] = useState<{ type: "ok" | "err"; text: string } | null>(
     null
   );
@@ -285,40 +287,18 @@ export function EditPduModal({
         onClose={onClose}
       />
 
-      <div
-        role="tablist"
-        aria-label="PDU edit sections"
-        className="flex gap-2 border-b border-zinc-200 bg-zinc-50 px-6 py-2.5 dark:border-zinc-800 dark:bg-zinc-950/50"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "general"}
-          onClick={() => setActiveTab("general")}
-          className={`rubber-press inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-            activeTab === "general"
-              ? "bg-blue-600 text-white shadow-2xs"
-              : "text-zinc-600 hover:bg-zinc-200/70 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white"
-          }`}
-        >
-          <Server className="h-3.5 w-3.5" />
-          General, Tags &amp; Admins
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "snmp"}
-          onClick={() => setActiveTab("snmp")}
-          className={`rubber-press inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-            activeTab === "snmp"
-              ? "bg-blue-600 text-white shadow-2xs"
-              : "text-zinc-600 hover:bg-zinc-200/70 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white"
-          }`}
-        >
-          <Key className="h-3.5 w-3.5" />
-          SNMP Configuration
-        </button>
-      </div>
+      <UnderlineTabs
+        idPrefix="edit-pdu"
+        ariaLabel="PDU edit sections"
+        value={activeTab}
+        onChange={setActiveTab}
+        className="bg-zinc-50/70 px-6 dark:bg-zinc-950/40"
+        items={[
+          { key: "general", label: "General", icon: Server },
+          { key: "access", label: "Access", icon: Shield, count: unitAdminGrants.length },
+          { key: "snmp", label: "SNMP Configuration", icon: Key },
+        ]}
+      />
 
       <div className="flex flex-col gap-5 overflow-y-auto p-6">
         {statusMsg && (
@@ -329,7 +309,7 @@ export function EditPduModal({
         )}
 
         {activeTab === "general" && (
-          <>
+          <TabPanel idPrefix="edit-pdu" tabKey="general" className="flex flex-col gap-5">
             <form onSubmit={handleSaveGeneral} className="flex flex-col gap-4">
               <FormSection title="Hardware &amp; Network">
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -354,7 +334,7 @@ export function EditPduModal({
                     <TextInput
                       id="edit-pdu-ip"
                       mono
-                      placeholder="192.168.1.133"
+                      placeholder="10.20.1.100"
                       value={ip}
                       onChange={(e) => setIp(e.target.value)}
                     />
@@ -376,30 +356,44 @@ export function EditPduModal({
                     />
                   </FormField>
                   <FormField id="edit-pdu-model" label="PDU Model">
-                    <SelectInput
+                    <Combobox
                       id="edit-pdu-model"
                       value={catalogModelMatch ? catalogModelMatch.id : "__custom__"}
-                      onChange={(e) => {
-                        if (e.target.value !== "__custom__") {
-                          setModel(e.target.value);
+                      onChange={(nextValue) => {
+                        if (nextValue !== "__custom__") {
+                          setModel(nextValue);
                         }
                       }}
-                    >
-                      {!catalogModelMatch && (
-                        <option value="__custom__">
-                          {model || `${displayInfo.manufacturer} (Custom)`}
-                        </option>
-                      )}
-                      {MANUFACTURER_GROUPS.map((group) => (
-                        <optgroup key={group.manufacturer} label={group.manufacturer}>
-                          {group.models.map((m) => (
-                            <option key={m.id} value={m.id}>
-                              {m.model} — {m.type}
-                            </option>
-                          ))}
-                        </optgroup>
-                      ))}
-                    </SelectInput>
+                      groups={[
+                        ...(!catalogModelMatch
+                          ? [
+                              {
+                                label: "Custom Hardware",
+                                options: [
+                                  {
+                                    value: "__custom__",
+                                    label:
+                                      model ||
+                                      `${displayInfo.manufacturer} (Custom)`,
+                                    sublabel: displayInfo.typeLabel,
+                                  },
+                                ],
+                              } satisfies ComboboxGroup,
+                            ]
+                          : []),
+                        ...MANUFACTURER_GROUPS.map((group) => ({
+                          label: group.manufacturer,
+                          options: group.models.map((m) => ({
+                            value: m.id,
+                            label: m.model,
+                            sublabel: m.type,
+                            badge: `${m.outletCount} outlets`,
+                            keywords: `${group.manufacturer} ${m.vendorOidProfile}`,
+                          })),
+                        })),
+                      ]}
+                      searchPlaceholder="Search manufacturer or model..."
+                    />
                   </FormField>
                 </div>
               </FormSection>
@@ -443,14 +437,18 @@ export function EditPduModal({
                 </div>
               </FormField>
 
-              <div className="flex justify-end">
+              <div className="flex justify-end border-t border-zinc-200 pt-4 dark:border-zinc-800">
                 <Button type="submit" disabled={savingGeneral}>
                   <Check className="h-3.5 w-3.5" />
                   {savingGeneral ? "Saving..." : "Save General Details"}
                 </Button>
               </div>
             </form>
+          </TabPanel>
+        )}
 
+        {activeTab === "access" && (
+          <TabPanel idPrefix="edit-pdu" tabKey="access" className="flex flex-col gap-4">
             <FormSection
               title="Unit Admins (pdu_power)"
               description="Teams or users granted full pdu_power control on this unit."
@@ -477,6 +475,7 @@ export function EditPduModal({
                         type="button"
                         onClick={() => handleRemoveUnitAdmin(g.id)}
                         className="rounded p-1 text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/15"
+                        aria-label="Remove unit admin"
                         title="Remove unit admin"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -529,11 +528,12 @@ export function EditPduModal({
                 </Button>
               </form>
             </FormSection>
-          </>
+          </TabPanel>
         )}
 
         {activeTab === "snmp" && (
-          <form onSubmit={handleSaveSnmp} className="flex flex-col gap-4">
+          <TabPanel idPrefix="edit-pdu" tabKey="snmp">
+            <form onSubmit={handleSaveSnmp} className="flex flex-col gap-4">
             <div className="flex items-start gap-2.5 rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-xs text-zinc-700 dark:border-zinc-800 dark:bg-zinc-950/80 dark:text-zinc-300">
               <Lock className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
               <span>
@@ -572,6 +572,7 @@ export function EditPduModal({
               </Button>
             </div>
           </form>
+          </TabPanel>
         )}
       </div>
     </Modal>

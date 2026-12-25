@@ -2,15 +2,20 @@
 
 import dynamic from "next/dynamic";
 import { startTransition, useEffect, useState } from "react";
-import { Edit3, Plus, Search, Server, ShieldCheck, Trash2, Users } from "lucide-react";
+import { Download, Edit3, Plus, Search, Server, ShieldCheck, Trash2, Users } from "lucide-react";
+import { downloadCsvExport } from "@/lib/download-export";
 import { getModelDisplayInfo } from "@/lib/pdu-models";
+import { EmptyState } from "./ui/EmptyState";
 import {
   FormField,
+  FormSection,
   SegmentedControl,
   SelectInput,
   TextInput,
 } from "./ui/FormFields";
 import { PaginationBar } from "./ui/PaginationBar";
+import { Skeleton } from "./ui/Skeleton";
+import { TabPanel, UnderlineTabs } from "./ui/Tabs";
 import { useToast } from "./ui/ToastProvider";
 import { Badge, Button } from "./ui/primitives";
 
@@ -69,7 +74,49 @@ interface AdminConsoleClientProps {
   initialGrants: GrantItem[];
 }
 
-type TabKey = "pdus" | "teams" | "grants";
+type TabKey = "pdus" | "teams" | "grants" | "exports";
+
+type ExportDataset = "outlets" | "pdus" | "audit";
+
+const EXPORT_COLUMNS: Record<ExportDataset, Array<{ id: string; label: string }>> = {
+  outlets: [
+    { id: "pduName", label: "PDU Name" },
+    { id: "pduHostname", label: "PDU Hostname" },
+    { id: "pduLocation", label: "Location" },
+    { id: "pduModel", label: "Model" },
+    { id: "pduTags", label: "Tags" },
+    { id: "outletNumber", label: "Outlet #" },
+    { id: "label", label: "Outlet Label" },
+    { id: "connectedDeviceName", label: "Connected Device" },
+    { id: "connectedMac", label: "Connected MAC" },
+    { id: "status", label: "Status" },
+    { id: "statusUpdatedAt", label: "Status Updated" },
+  ],
+  pdus: [
+    { id: "name", label: "PDU Name" },
+    { id: "fqdn", label: "Hostname (FQDN)" },
+    { id: "ip", label: "IP Address" },
+    { id: "macAddress", label: "MAC Address" },
+    { id: "location", label: "Location" },
+    { id: "model", label: "Model" },
+    { id: "vendorOidProfile", label: "OID Profile" },
+    { id: "outletCount", label: "Outlet Count" },
+    { id: "tags", label: "Tags" },
+    { id: "isOnline", label: "Online" },
+    { id: "lastPolledAt", label: "Last Polled" },
+  ],
+  audit: [
+    { id: "createdAt", label: "Timestamp" },
+    { id: "actorEmail", label: "Actor Email" },
+    { id: "actorSub", label: "Actor Sub" },
+    { id: "action", label: "Action" },
+    { id: "pduName", label: "PDU Name" },
+    { id: "outletNumber", label: "Outlet #" },
+    { id: "success", label: "Success" },
+    { id: "errorMessage", label: "Error Message" },
+    { id: "details", label: "Details JSON" },
+  ],
+};
 
 export function AdminConsoleClient({
   initialPdus,
@@ -102,6 +149,17 @@ export function AdminConsoleClient({
   const [grantPduId, setGrantPduId] = useState(initialPdus[0]?.id ?? "");
   const [grantOutletId, setGrantOutletId] = useState("");
   const [grantRole, setGrantRole] = useState("outlet_power");
+
+  // Custom CSV Export state
+  const [exportDataset, setExportDataset] = useState<ExportDataset>("outlets");
+  const [exportColumns, setExportColumns] = useState<string[]>(() =>
+    EXPORT_COLUMNS.outlets.map((c) => c.id)
+  );
+  const [exportTag, setExportTag] = useState("");
+  const [exportStatus, setExportStatus] = useState<"" | "ON" | "OFF" | "UNKNOWN">("");
+  const [exportFrom, setExportFrom] = useState("");
+  const [exportTo, setExportTo] = useState("");
+  const [exportingCsv, setExportingCsv] = useState(false);
 
   useEffect(() => {
     if (tab !== "grants" || !grantPduId || outletsByPdu[grantPduId]) {
@@ -231,7 +289,7 @@ export function AdminConsoleClient({
     }
     setGrantUserSub("");
     setGrantOutletId("");
-    toast.success("Access grant created");
+    toast.success("Access Grant Created");
     await refreshAll();
   }
 
@@ -242,8 +300,61 @@ export function AdminConsoleClient({
       toast.error(data.error ?? "Failed to revoke grant");
       return;
     }
-    toast.success("Access grant revoked");
+    toast.success("Access Grant Revoked");
     await refreshAll();
+  }
+
+  function handleDatasetChange(next: ExportDataset) {
+    setExportDataset(next);
+    setExportColumns(EXPORT_COLUMNS[next].map((c) => c.id));
+  }
+
+  function toggleExportColumn(colId: string) {
+    setExportColumns((prev) =>
+      prev.includes(colId) ? prev.filter((c) => c !== colId) : [...prev, colId]
+    );
+  }
+
+  async function handleDownloadExport(e: React.FormEvent) {
+    e.preventDefault();
+    if (exportColumns.length === 0) {
+      toast.error("Select at Least One Column", "Choose one or more fields to include in the CSV.");
+      return;
+    }
+    setExportingCsv(true);
+    try {
+      const { truncated, rowCount, limit } = await downloadCsvExport(
+        {
+          dataset: exportDataset,
+          columns: exportColumns,
+          filters: {
+            ...(exportTag.trim() ? { tag: exportTag.trim() } : {}),
+            ...(exportDataset === "outlets" && exportStatus ? { status: exportStatus } : {}),
+            ...(exportDataset === "audit" && exportFrom ? { from: exportFrom } : {}),
+            ...(exportDataset === "audit" && exportTo ? { to: exportTo } : {}),
+          },
+        },
+        `azula-${exportDataset}-${new Date().toISOString().slice(0, 10)}.csv`
+      );
+      if (truncated) {
+        toast.warning(
+          "CSV Export Downloaded (Truncated)",
+          `Reached the ${limit}-row export limit (${rowCount ?? limit} rows). Narrow your filters to export all records.`
+        );
+      } else {
+        toast.success(
+          "CSV Export Downloaded",
+          `Exported ${rowCount ?? ""} ${exportDataset} rows (${exportColumns.length} columns).`
+        );
+      }
+    } catch (err) {
+      toast.error(
+        "CSV Export Failed",
+        err instanceof Error ? err.message : "Unable to download CSV."
+      );
+    } finally {
+      setExportingCsv(false);
+    }
   }
 
   const filteredPdus = pdus.filter((p) => {
@@ -283,39 +394,21 @@ export function AdminConsoleClient({
         </p>
       </div>
 
-      <div
-        role="tablist"
-        aria-label="Admin sections"
-        className="flex flex-wrap gap-2 border-b border-zinc-200 pb-3 dark:border-zinc-800"
-      >
-        {[
-          { key: "pdus", label: `PDUs (${pdus.length})`, icon: Server },
-          { key: "teams", label: `Teams (${teams.length})`, icon: Users },
-          { key: "grants", label: `Access Grants (${grants.length})`, icon: ShieldCheck },
-        ].map((item) => {
-          const Icon = item.icon;
-          return (
-            <button
-              key={item.key}
-              type="button"
-              role="tab"
-              aria-selected={tab === item.key}
-              onClick={() => startTransition(() => setTab(item.key as TabKey))}
-              className={`rubber-press inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-medium transition ${
-                tab === item.key
-                  ? "bg-blue-600 text-white shadow-2xs"
-                  : "border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
-              }`}
-            >
-              <Icon className="h-3.5 w-3.5" />
-              {item.label}
-            </button>
-          );
-        })}
-      </div>
+      <UnderlineTabs
+        idPrefix="admin-console"
+        ariaLabel="Admin sections"
+        value={tab}
+        onChange={(next) => startTransition(() => setTab(next))}
+        items={[
+          { key: "pdus", label: "PDUs", icon: Server, count: pdus.length },
+          { key: "teams", label: "Teams", icon: Users, count: teams.length },
+          { key: "grants", label: "Access Grants", icon: ShieldCheck, count: grants.length },
+          { key: "exports", label: "Exports", icon: Download },
+        ]}
+      />
 
       {tab === "pdus" && (
-        <div className="flex flex-col gap-4">
+        <TabPanel idPrefix="admin-console" tabKey="pdus" className="flex flex-col gap-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="relative w-full sm:max-w-sm">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
@@ -352,13 +445,42 @@ export function AdminConsoleClient({
                 <tbody className="divide-y divide-zinc-200/80 dark:divide-zinc-800/80">
                   {pagedPdus.length === 0 ? (
                     <tr>
-                      <td
-                        colSpan={5}
-                        className="px-5 py-10 text-center text-sm text-zinc-500 dark:text-zinc-400"
-                      >
-                        {pduFilter.trim()
-                          ? "No PDUs match your filter."
-                          : "No PDUs configured yet. Click \"Add PDU\" to onboard your first unit."}
+                      <td colSpan={5}>
+                        <EmptyState
+                          icon={<Server className="h-5 w-5" />}
+                          title={
+                            pduFilter.trim()
+                              ? "No PDUs Match Your Filter"
+                              : "No PDUs Configured"
+                          }
+                          description={
+                            pduFilter.trim()
+                              ? "Try adjusting your search or clearing the filter."
+                              : "Onboard your first PDU to begin managing outlets and access grants."
+                          }
+                          action={
+                            pduFilter.trim() ? (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => {
+                                  setPduFilter("");
+                                  setPduPage(1);
+                                }}
+                              >
+                                Clear Filter
+                              </Button>
+                            ) : (
+                              <Button
+                                size="sm"
+                                onClick={() => setAddModalOpen(true)}
+                              >
+                                <Plus className="h-3.5 w-3.5" />
+                                Add PDU
+                              </Button>
+                            )
+                          }
+                        />
                       </td>
                     </tr>
                   ) : (
@@ -459,11 +581,11 @@ export function AdminConsoleClient({
               });
             }}
           />
-        </div>
+        </TabPanel>
       )}
 
       {tab === "teams" && (
-        <div className="grid gap-6 lg:grid-cols-3">
+        <TabPanel idPrefix="admin-console" tabKey="teams" className="grid gap-6 lg:grid-cols-3">
           <form
             onSubmit={handleCreateTeam}
             className="flex h-fit flex-col gap-3.5 rounded-xl border border-zinc-200 bg-white p-5 shadow-2xs dark:border-zinc-800 dark:bg-zinc-900/60"
@@ -533,11 +655,11 @@ export function AdminConsoleClient({
               </table>
             </div>
           </div>
-        </div>
+        </TabPanel>
       )}
 
       {tab === "grants" && (
-        <div className="grid gap-6 lg:grid-cols-3">
+        <TabPanel idPrefix="admin-console" tabKey="grants" className="grid gap-6 lg:grid-cols-3">
           <form
             onSubmit={handleCreateGrant}
             className="flex h-fit flex-col gap-3.5 rounded-xl border border-zinc-200 bg-white p-5 shadow-2xs dark:border-zinc-800 dark:bg-zinc-900/60"
@@ -605,23 +727,22 @@ export function AdminConsoleClient({
             </FormField>
 
             <FormField id="grant-outlet" label="Scope (PDU or Single Outlet)">
-              <SelectInput
-                id="grant-outlet"
-                value={grantOutletId}
-                onChange={(e) => setGrantOutletId(e.target.value)}
-                disabled={loadingGrantOutlets}
-              >
-                <option value="">
-                  {loadingGrantOutlets
-                    ? "Loading outlets..."
-                    : "Whole PDU (all outlets)"}
-                </option>
-                {outletsForSelectedPdu.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    Outlet #{o.outletNumber} ({o.label || "unnamed"})
-                  </option>
-                ))}
-              </SelectInput>
+              {loadingGrantOutlets ? (
+                <Skeleton className="h-9.5 w-full rounded-lg" />
+              ) : (
+                <SelectInput
+                  id="grant-outlet"
+                  value={grantOutletId}
+                  onChange={(e) => setGrantOutletId(e.target.value)}
+                >
+                  <option value="">Whole PDU (All Outlets)</option>
+                  {outletsForSelectedPdu.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      Outlet #{o.outletNumber} ({o.label || "unnamed"})
+                    </option>
+                  ))}
+                </SelectInput>
+              )}
             </FormField>
 
             <FormField id="grant-role" label="Permission Role" required>
@@ -630,9 +751,9 @@ export function AdminConsoleClient({
                 value={grantRole}
                 onChange={(e) => setGrantRole(e.target.value)}
               >
-                <option value="viewer">viewer (read-only)</option>
-                <option value="outlet_power">outlet_power (outlet ON/OFF/REBOOT &amp; edit)</option>
-                <option value="pdu_power">pdu_power (includes full PDU_REBOOT)</option>
+                <option value="viewer">Viewer (Read-Only)</option>
+                <option value="outlet_power">Outlet Power (ON/OFF/Reboot &amp; Edit)</option>
+                <option value="pdu_power">PDU Power (Includes Full PDU Reboot)</option>
               </SelectInput>
             </FormField>
 
@@ -653,7 +774,19 @@ export function AdminConsoleClient({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-zinc-200/80 dark:divide-zinc-800/80">
-                  {grants.map((g) => (
+                  {grants.length === 0 ? (
+                    <tr>
+                      <td colSpan={4}>
+                        <EmptyState
+                          icon={<ShieldCheck className="h-5 w-5" />}
+                          title="No Access Grants Assigned"
+                          description="Assign a team or user grant on the left to delegate outlet or PDU power control."
+                          compact
+                        />
+                      </td>
+                    </tr>
+                  ) : (
+                    grants.map((g) => (
                     <tr key={g.id}>
                       <td className="px-4 py-3 text-xs">
                         <Badge variant="neutral">{g.principalType}</Badge>{" "}
@@ -683,12 +816,154 @@ export function AdminConsoleClient({
                         </button>
                       </td>
                     </tr>
-                  ))}
+                  )))}
                 </tbody>
               </table>
             </div>
           </div>
-        </div>
+        </TabPanel>
+      )}
+
+      {tab === "exports" && (
+        <TabPanel idPrefix="admin-console" tabKey="exports">
+        <form
+          onSubmit={handleDownloadExport}
+          className="flex flex-col gap-5 rounded-xl border border-zinc-200 bg-white p-6 shadow-2xs dark:border-zinc-800 dark:bg-zinc-900/60"
+        >
+          <div className="flex flex-col gap-1">
+            <h2 className="text-base font-semibold text-zinc-950 dark:text-white">
+              Custom CSV Export Builder
+            </h2>
+            <p className="text-xs text-zinc-600 dark:text-zinc-400">
+              Choose a dataset, toggle the exact columns you want, and apply optional filters.
+            </p>
+          </div>
+
+          <FormField id="export-dataset" label="Dataset">
+            <SegmentedControl
+              label="Export dataset"
+              value={exportDataset}
+              onChange={handleDatasetChange}
+              options={[
+                { value: "outlets", label: "Outlets Inventory" },
+                { value: "pdus", label: "PDU Fleet" },
+                { value: "audit", label: "Audit Log" },
+              ]}
+            />
+          </FormField>
+
+          <FormSection
+            title="Columns to Include"
+            badge={
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setExportColumns(EXPORT_COLUMNS[exportDataset].map((c) => c.id))
+                  }
+                  className="text-[11px] font-medium text-blue-600 hover:underline dark:text-blue-400"
+                >
+                  Select All
+                </button>
+                <span className="text-zinc-300 dark:text-zinc-700">|</span>
+                <button
+                  type="button"
+                  onClick={() => setExportColumns([])}
+                  className="text-[11px] font-medium text-zinc-500 hover:underline dark:text-zinc-400"
+                >
+                  Clear
+                </button>
+              </div>
+            }
+          >
+            <div className="flex flex-wrap gap-2">
+              {EXPORT_COLUMNS[exportDataset].map((col) => {
+                const active = exportColumns.includes(col.id);
+                return (
+                  <button
+                    key={col.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => toggleExportColumn(col.id)}
+                    className={`rubber-press rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                      active
+                        ? "border-blue-500/40 bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300"
+                        : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400 dark:hover:border-zinc-700"
+                    }`}
+                  >
+                    {col.label}
+                  </button>
+                );
+              })}
+            </div>
+          </FormSection>
+
+          <FormSection title="Optional Filters">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {exportDataset !== "audit" && (
+                <FormField id="export-tag" label="Tag Filter">
+                  <TextInput
+                    id="export-tag"
+                    placeholder="e.g. Test, ea-vancouver"
+                    value={exportTag}
+                    onChange={(e) => setExportTag(e.target.value)}
+                  />
+                </FormField>
+              )}
+
+              {exportDataset === "outlets" && (
+                <FormField id="export-status" label="Outlet Status">
+                  <SelectInput
+                    id="export-status"
+                    value={exportStatus}
+                    onChange={(e) =>
+                      setExportStatus(
+                        e.target.value as "" | "ON" | "OFF" | "UNKNOWN"
+                      )
+                    }
+                  >
+                    <option value="">All Statuses</option>
+                    <option value="ON">ON</option>
+                    <option value="OFF">OFF</option>
+                    <option value="UNKNOWN">UNKNOWN</option>
+                  </SelectInput>
+                </FormField>
+              )}
+
+              {exportDataset === "audit" && (
+                <>
+                  <FormField id="export-from" label="From Date">
+                    <TextInput
+                      id="export-from"
+                      type="date"
+                      value={exportFrom}
+                      onChange={(e) => setExportFrom(e.target.value)}
+                    />
+                  </FormField>
+                  <FormField id="export-to" label="To Date">
+                    <TextInput
+                      id="export-to"
+                      type="date"
+                      value={exportTo}
+                      onChange={(e) => setExportTo(e.target.value)}
+                    />
+                  </FormField>
+                </>
+              )}
+            </div>
+          </FormSection>
+
+          <div className="flex items-center justify-between gap-3 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+            <span className="text-xs text-zinc-500 dark:text-zinc-400">
+              {exportColumns.length} of {EXPORT_COLUMNS[exportDataset].length} columns selected
+            </span>
+            <Button type="submit" disabled={exportingCsv || exportColumns.length === 0}>
+              <Download className="h-3.5 w-3.5" />
+              {exportingCsv ? "Generating CSV..." : "Download CSV"}
+            </Button>
+          </div>
+        </form>
+        </TabPanel>
       )}
 
       {addModalOpen && (

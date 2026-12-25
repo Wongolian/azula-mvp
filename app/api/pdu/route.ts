@@ -17,12 +17,18 @@ import {
   findCatalogModel,
   formatDefaultOutletLabel,
 } from "@/lib/pdu-models";
-import { assertSafeSnmpTarget, assertSameOrigin } from "@/lib/security";
+import {
+  assertSafeSnmpTarget,
+  assertSameOrigin,
+  parseIntQueryParam,
+  parseJsonBody,
+} from "@/lib/security";
 import { getSession } from "@/lib/session";
 import { assertUniqueHostname, assertUniqueMac } from "@/lib/uniqueness";
 import {
-  runLiveSnmpDiscover,
-  runLiveSnmpProbe,
+  runSnmpDiscover,
+  runSnmpProbe,
+  sanitizeSnmpText,
   type LiveSnmpAuthConfig,
 } from "@/lib/snmp";
 import { createPduSchema, type InlineSnmpConfig } from "@/lib/validation";
@@ -89,11 +95,13 @@ export async function GET(req: NextRequest) {
     const pageSizeParam = sp.get("pageSize");
 
     if (pageParam || pageSizeParam || tag) {
+      const page = parseIntQueryParam(pageParam, 1, 1, 10_000, "page");
+      const pageSize = parseIntQueryParam(pageSizeParam, 25, 10, 100, "pageSize");
       const result = await getAccessiblePdusPaginated(session, {
         q,
         tag,
-        page: Number(pageParam ?? "1") || 1,
-        pageSize: Number(pageSizeParam ?? "25") || 25,
+        page,
+        pageSize,
       });
       return NextResponse.json({
         pdus: result.items,
@@ -115,7 +123,7 @@ export async function POST(req: NextRequest) {
   try {
     assertSameOrigin(req);
     const session = requireAdmin(await getSession());
-    const json = await req.json().catch(() => null);
+    const json = await parseJsonBody(req);
     const parsed = createPduSchema.safeParse(json);
 
     if (!parsed.success) {
@@ -146,7 +154,7 @@ export async function POST(req: NextRequest) {
     if (data.model === "__auto__") {
       assertSafeSnmpTarget(targetHost);
       try {
-        const discovery = await runLiveSnmpDiscover(targetHost, liveAuth);
+        const discovery = await runSnmpDiscover(targetHost, liveAuth);
         if (!discovery.suggestedProfile) {
           return NextResponse.json(
             {
@@ -162,7 +170,7 @@ export async function POST(req: NextRequest) {
           );
         }
         resolvedProfile = discovery.suggestedProfile;
-        resolvedModel = discovery.model ?? "Unknown Model";
+        resolvedModel = sanitizeSnmpText(discovery.model, 120) ?? "Unknown Model";
         resolvedOutletCount = discovery.outletCount ?? data.outletCount ?? 8;
         verifiedOnline = true;
       } catch (snmpErr) {
@@ -179,10 +187,11 @@ export async function POST(req: NextRequest) {
     } else if (data.verifySnmp && selectedSpec) {
       assertSafeSnmpTarget(targetHost);
       try {
-        const probe = await runLiveSnmpProbe(
+        const probe = await runSnmpProbe(
           targetHost,
           selectedSpec.vendorOidProfile,
-          liveAuth
+          liveAuth,
+          selectedSpec.model
         );
         const comparison = compareSnmpProbeToModel(selectedSpec, probe);
         if (!comparison.matched) {

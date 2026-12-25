@@ -3,6 +3,19 @@ import { z } from "zod";
 import { VENDOR_PROFILE_IDS } from "./snmp-profiles";
 
 const MAC_REGEX = /^([0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}$/;
+const HOSTNAME_REGEX =
+  /^(?=.{1,253}$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)*[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$/;
+
+export function isValidHostnameOrIp(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed || /[\s\x00-\x1F\x7F]/.test(trimmed)) return false;
+  if (isIP(trimmed) !== 0) return true;
+  return HOSTNAME_REGEX.test(trimmed);
+}
+
+export function normalizeTagValue(tag: string): string {
+  return tag.trim().replace(/\s+/g, " ");
+}
 
 export function normalizeOptionalString(value: string | null | undefined): string | null {
   if (value === undefined || value === null) return null;
@@ -55,9 +68,27 @@ export const accessRoleSchema = z.enum(["viewer", "outlet_power", "pdu_power"]);
 export const outletPowerActionSchema = z.enum(["ON", "OFF", "REBOOT"]);
 
 export const tagsSchema = z
-  .array(z.string().trim().min(1).max(60))
+  .array(
+    z
+      .string()
+      .transform((v) => normalizeTagValue(v))
+      .refine((v) => v.length >= 1 && v.length <= 60, {
+        message: "Tag must be between 1 and 60 characters",
+      })
+  )
   .max(25)
-  .transform((arr) => Array.from(new Set(arr)));
+  .transform((arr) => {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const item of arr) {
+      const key = item.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        out.push(item);
+      }
+    }
+    return out;
+  });
 
 export const inlineSnmpV2Schema = z
   .object({
@@ -78,6 +109,7 @@ export const inlineSnmpV3Schema = z
       .default("SHA"),
     authPassword: z
       .string()
+      .max(200)
       .optional()
       .nullable()
       .transform((v) => normalizeOptionalString(v)),
@@ -88,6 +120,7 @@ export const inlineSnmpV3Schema = z
       .default("DES"),
     privPassword: z
       .string()
+      .max(200)
       .optional()
       .nullable()
       .transform((v) => normalizeOptionalString(v)),
@@ -124,7 +157,14 @@ export type InlineSnmpConfig = z.infer<typeof inlineSnmpConfigSchema>;
 export const createPduSchema = z
   .object({
     name: z.string().trim().min(1, "PDU Name is required").max(120),
-    fqdn: z.string().trim().min(1, "Hostname is required").max(255),
+    fqdn: z
+      .string()
+      .trim()
+      .min(1, "Hostname is required")
+      .max(253)
+      .refine((v) => isValidHostnameOrIp(v), {
+        message: "Invalid hostname (FQDN) or IP format",
+      }),
     ip: optionalIpSchema,
     macAddress: z
       .string()
@@ -150,10 +190,13 @@ export const updatePduSchema = z
     fqdn: z
       .string()
       .trim()
-      .max(255)
+      .max(253)
       .optional()
       .nullable()
-      .transform((v) => normalizeOptionalString(v)),
+      .transform((v) => normalizeOptionalString(v))
+      .refine((v) => v === null || isValidHostnameOrIp(v), {
+        message: "Invalid hostname (FQDN) or IP format",
+      }),
     ip: optionalIpSchema,
     macAddress: optionalMacSchema,
     location: z.string().trim().max(200).optional(),

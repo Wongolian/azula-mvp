@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Cpu, LogOut, Menu, Shield, Terminal, X, Zap } from "lucide-react";
 import type { SessionUser } from "@/lib/session";
 import { ThemeToggle } from "./ThemeProvider";
+import { useToast } from "./ui/ToastProvider";
 
 interface NavbarProps {
   user: SessionUser | null;
@@ -24,6 +25,7 @@ function getInitials(name: string): string {
 export function Navbar({ user, mockAuthEnabled, snmpMode }: NavbarProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const toast = useToast();
   const [switching, setSwitching] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -35,12 +37,26 @@ export function Navbar({ user, mockAuthEnabled, snmpMode }: NavbarProps) {
     if (!accountKey) return;
     setSwitching(true);
     try {
-      await fetch("/api/auth/mock-login", {
+      const res = await fetch("/api/auth/mock-login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ accountKey }),
       });
-      router.refresh();
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        toast.error(
+          "Unable to Switch Persona",
+          err.error ?? `Request failed (${res.status}).`
+        );
+        return;
+      }
+      // Full navigation wipes all client-side React state, inspectors, and caches
+      window.location.assign("/");
+    } catch {
+      toast.error(
+        "Unable to Switch Persona",
+        "Network error while contacting the mock login endpoint."
+      );
     } finally {
       setSwitching(false);
     }
@@ -95,7 +111,7 @@ export function Navbar({ user, mockAuthEnabled, snmpMode }: NavbarProps) {
   ].filter((item) => item.show);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-zinc-200 bg-white/85 backdrop-blur-md dark:border-zinc-800/80 dark:bg-zinc-950/85">
+    <header className="sticky top-0 z-40 border-b border-zinc-200 bg-white/85 backdrop-blur-md dark:border-zinc-800/80 dark:bg-[#090b12]/90">
       <div className="mx-auto flex h-14 w-full max-w-[2400px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-10">
         <div className="flex items-center gap-5">
           <Link
@@ -118,12 +134,12 @@ export function Navbar({ user, mockAuthEnabled, snmpMode }: NavbarProps) {
                     href={item.href}
                     className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
                       item.active
-                        ? "bg-zinc-100 text-zinc-950 shadow-2xs dark:bg-zinc-800/90 dark:text-white"
-                        : "text-zinc-600 hover:bg-zinc-100/70 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-200"
+                        ? "bg-zinc-100 text-zinc-950 shadow-2xs dark:bg-zinc-800 dark:text-white"
+                        : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-800/70 dark:hover:text-white"
                     }`}
                   >
                     <span className="inline-flex items-center gap-1.5">
-                      <Icon className="h-3.5 w-3.5" />
+                      <Icon className={`h-3.5 w-3.5 ${item.active ? "text-blue-600 dark:text-blue-400" : ""}`} />
                       {item.label}
                     </span>
                   </Link>
@@ -134,6 +150,14 @@ export function Navbar({ user, mockAuthEnabled, snmpMode }: NavbarProps) {
         </div>
 
         <div className="flex items-center gap-2">
+          {(snmpMode === "mock" || mockAuthEnabled) && (
+            <span
+              title="Demo environment: simulated SNMP and/or mock persona switcher active"
+              className="hidden items-center gap-1.5 rounded-full border border-blue-500/30 bg-blue-50 px-2.5 py-0.5 text-[11px] font-medium text-blue-700 sm:inline-flex dark:bg-blue-500/10 dark:text-blue-300"
+            >
+              Demo Mode
+            </span>
+          )}
           <span
             className={`hidden items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium sm:inline-flex ${
               snmpMode === "live"
@@ -151,7 +175,7 @@ export function Navbar({ user, mockAuthEnabled, snmpMode }: NavbarProps) {
 
           <ThemeToggle />
 
-          {user && mockAuthEnabled && (
+          {user && mockAuthEnabled && Boolean(currentMockKey) && (
             <select
               aria-label="Switch mock user"
               disabled={switching}
@@ -185,8 +209,8 @@ export function Navbar({ user, mockAuthEnabled, snmpMode }: NavbarProps) {
                 type="button"
                 onClick={handleLogout}
                 disabled={switching}
-                aria-label="Sign out"
-                title="Sign out"
+                aria-label="Sign Out"
+                title="Sign Out"
                 className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-600 transition hover:border-zinc-300 hover:bg-zinc-50 hover:text-zinc-950 disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:text-white"
               >
                 <LogOut className="h-3.5 w-3.5" />
@@ -226,15 +250,22 @@ export function Navbar({ user, mockAuthEnabled, snmpMode }: NavbarProps) {
                   </p>
                 </div>
               </div>
-              <span
-                className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-medium ${
-                  snmpMode === "live"
-                    ? "border-emerald-500/30 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"
-                    : "border-amber-500/30 bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300"
-                }`}
-              >
-                SNMP {snmpMode.toUpperCase()}
-              </span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {(snmpMode === "mock" || mockAuthEnabled) && (
+                  <span className="rounded-full border border-blue-500/30 bg-blue-50 px-2 py-0.5 text-[10px] font-medium text-blue-700 dark:bg-blue-500/10 dark:text-blue-300">
+                    Demo
+                  </span>
+                )}
+                <span
+                  className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-medium ${
+                    snmpMode === "live"
+                      ? "border-emerald-500/30 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"
+                      : "border-amber-500/30 bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300"
+                  }`}
+                >
+                  SNMP {snmpMode.toUpperCase()}
+                </span>
+              </div>
             </div>
 
             <nav aria-label="Mobile navigation" className="flex flex-col gap-1">
@@ -246,18 +277,18 @@ export function Navbar({ user, mockAuthEnabled, snmpMode }: NavbarProps) {
                     href={item.href}
                     className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
                       item.active
-                        ? "bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300"
-                        : "text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-900"
+                        ? "bg-zinc-100 text-zinc-950 dark:bg-zinc-800 dark:text-white"
+                        : "text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800/70 dark:hover:text-white"
                     }`}
                   >
-                    <Icon className="h-4 w-4" />
+                    <Icon className={`h-4 w-4 ${item.active ? "text-blue-600 dark:text-blue-400" : ""}`} />
                     {item.label}
                   </Link>
                 );
               })}
             </nav>
 
-            {mockAuthEnabled && (
+            {mockAuthEnabled && Boolean(currentMockKey) && (
               <label className="flex flex-col gap-1 text-xs text-zinc-500 dark:text-zinc-400">
                 <span>Switch Mock Account</span>
                 <select
@@ -281,7 +312,7 @@ export function Navbar({ user, mockAuthEnabled, snmpMode }: NavbarProps) {
               className="flex h-10 items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white"
             >
               <LogOut className="h-3.5 w-3.5" />
-              Sign out
+              Sign Out
             </button>
           </div>
         </div>

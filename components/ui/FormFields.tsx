@@ -69,10 +69,10 @@ export function FormSection({
   children,
 }: FormSectionProps) {
   return (
-    <section className="flex flex-col gap-3.5 rounded-xl border border-zinc-200 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-950/60">
+    <section className="flex flex-col gap-4 rounded-xl border border-zinc-200/70 bg-zinc-50/50 p-4 dark:border-zinc-800/70 dark:bg-zinc-950/40">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-col gap-0.5">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-800 dark:text-zinc-200">
+          <h3 className="text-[13px] font-semibold text-zinc-950 dark:text-zinc-100">
             {title}
           </h3>
           {description && (
@@ -95,7 +95,7 @@ interface TextInputProps extends React.InputHTMLAttributes<HTMLInputElement> {
 }
 
 const INPUT_BASE =
-  "w-full rounded-lg border bg-white py-2 text-sm text-zinc-950 placeholder-zinc-400 shadow-2xs transition focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-zinc-950 dark:text-white dark:placeholder-zinc-500";
+  "w-full rounded-lg border bg-white py-2 text-[13px] text-zinc-950 placeholder-zinc-400 shadow-2xs transition-colors focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-zinc-950/80 dark:text-white dark:placeholder-zinc-500";
 
 const INPUT_VALID =
   "border-zinc-200 hover:border-zinc-300 focus:border-blue-500 focus:ring-blue-500/20 dark:border-zinc-700/90 dark:hover:border-zinc-600 dark:focus:border-blue-500";
@@ -233,9 +233,9 @@ export function SegmentedControl<T extends string>({
             role="radio"
             aria-checked={active}
             onClick={() => onChange(opt.value)}
-            className={`rubber-press flex-1 rounded-md px-3 py-1.5 text-xs font-medium transition ${
+            className={`rubber-press flex-1 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
               active
-                ? "bg-white text-zinc-950 shadow-2xs dark:bg-blue-600 dark:text-white"
+                ? "bg-white text-zinc-950 shadow-xs dark:bg-zinc-800 dark:text-white"
                 : "text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-200"
             }`}
           >
